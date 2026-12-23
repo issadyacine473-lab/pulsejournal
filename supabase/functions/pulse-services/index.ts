@@ -18,6 +18,8 @@ const topics = [
   "forgot password and sign-in",
   "privacy and account removal",
   "language, avatar and reduced motion",
+  "subscription and billing (abonnement et facturation)",
+  "sign-in with Google, GitHub, Apple or Microsoft (connexion Google/GitHub/Apple/Microsoft)",
 ];
 async function provider(p: string) {
   try {
@@ -33,8 +35,12 @@ async function provider(p: string) {
     });
     if (r.status >= 300 && r.status < 400) {
       const target = new URL(r.headers.get("location") || api);
-      return target.hostname ===
-        (p === "google" ? "accounts.google.com" : "github.com")
+      return [
+        "accounts.google.com",
+        "github.com",
+        "appleid.apple.com",
+        "login.microsoftonline.com",
+      ].includes(target.hostname)
         ? "redirect"
         : "error";
     }
@@ -52,7 +58,9 @@ Deno.serve(async (req) => {
   const origin = req.headers.get("origin") || "";
   const headers = {
     "Access-Control-Allow-Origin":
-      /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)
+      /^(https:\/\/pulsejournal-app\.netlify\.app|http:\/\/(localhost|127\.0\.0\.1):\d+)$/.test(
+        origin,
+      )
         ? origin
         : "https://pulsejournal-app.netlify.app",
     "Access-Control-Allow-Headers":
@@ -131,21 +139,40 @@ Deno.serve(async (req) => {
       return reply({ staff: !!member.data, mistral: !!key });
     if (!member.data || action !== "overview")
       return reply({ error: "denied" }, 403);
-    const [stats, google, github] = await Promise.all([
-      service
-        .from("pj_overview")
-        .select(
-          "entries,journals_with_entries,accounts_with_templates,profiles,screenshots",
-        )
-        .single(),
-      provider("google"),
-      provider("github"),
-    ]);
-    if (stats.error) return reply({ error: "stats" }, 503);
+    const [stats, saasStats, recentErrors, google, github, apple, azure] =
+      await Promise.all([
+        service
+          .from("pj_overview")
+          .select(
+            "entries,journals_with_entries,accounts_with_templates,profiles,screenshots",
+          )
+          .single(),
+        service
+          .from("pj_admin_overview")
+          .select(
+            "users,profiles,active_pros,trades,journals,pageviews_7d,errors_7d",
+          )
+          .single(),
+        service
+          .from("analytics_events")
+          .select("path,detail,created_at")
+          .eq("kind", "error")
+          .order("created_at", { ascending: false })
+          .limit(20),
+        provider("google"),
+        provider("github"),
+        provider("apple"),
+        provider("azure"),
+      ]);
+    if (saasStats.error) return reply({ error: "stats" }, 503);
     return reply({
-      counts: stats.data,
+      counts: stats.data ?? null,
+      saas: saasStats.data,
+      recent_errors: recentErrors.data ?? [],
       google,
       github,
+      apple,
+      azure,
       mistral: !!key,
       updated: new Date().toISOString(),
     });

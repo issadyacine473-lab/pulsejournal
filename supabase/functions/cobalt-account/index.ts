@@ -1,8 +1,12 @@
 import { createClient } from "npm:@supabase/supabase-js@2.121.0";
+import Stripe from "npm:stripe@17.7.0";
+
 const api = Deno.env.get("SUPABASE_URL")!;
+const stripeKey = Deno.env.get("STRIPE_SECRET_KEY")?.trim();
 const admin = createClient(api, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
+
 const digest = async (value: string) =>
   Array.from(
     new Uint8Array(
@@ -11,6 +15,7 @@ const digest = async (value: string) =>
   )
     .map((n) => n.toString(16).padStart(2, "0"))
     .join("");
+
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin") || "";
   const headers = {
@@ -44,20 +49,61 @@ Deno.serve(async (req) => {
       const {
         data: { user },
       } = await admin.auth.getUser(token);
-      if (!user?.email) return reply(401, "credentials");
+      if (!user || user.is_anonymous) return reply(401, "credentials");
+
       const lim = await admin.rpc("cobalt_attempt", {
         k: await digest("delete:" + user.id),
       });
       if (lim.error) return reply(500, "service");
       if (!lim.data) return reply(429, "limit");
-      const check = createClient(api, Deno.env.get("SUPABASE_ANON_KEY")!, {
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
-      const { data } = await check.auth.signInWithPassword({
-        email: user.email,
-        password,
-      });
-      if (data.user?.id !== user.id) return reply(403, "credentials");
+
+      const isEmailPasswordUser =
+        user.app_metadata?.provider === "email" && Boolean(user.email);
+      if (isEmailPasswordUser) {
+        const check = createClient(api, Deno.env.get("SUPABASE_ANON_KEY")!, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const { data } = await check.auth.signInWithPassword({
+          email: user.email!,
+          password,
+        });
+        if (data.user?.id !== user.id) return reply(403, "credentials");
+      } else {
+        if (password !== "SUPPRIMER") return reply(403, "credentials");
+      }
+
+      // Cancel active Stripe subscription if configured
+      if (stripeKey) {
+        const { data: sub } = await admin
+          .from("subscriptions")
+          .select("stripe_subscription_id")
+          .eq("owner_id", user.id)
+          .maybeSingle();
+        if (sub?.stripe_subscription_id) {
+          try {
+            const stripe = new Stripe(stripeKey, {
+              apiVersion: "2025-02-24.acacia",
+            });
+            await stripe.subscriptions.cancel(sub.stripe_subscription_id);
+          } catch (e) {
+            console.error("stripe cancel on delete error:", e);
+          }
+        }
+      }
+
+      // Delete user screenshots from private Storage bucket
+      try {
+        const { data: files } = await admin.storage
+          .from("screenshots")
+          .list(user.id, { limit: 1000 });
+        if (files && files.length > 0) {
+          const paths = files.map((f) => `${user.id}/${f.name}`);
+          await admin.storage.from("screenshots").remove(paths);
+        }
+      } catch (e) {
+        console.error("storage cleanup on delete error:", e);
+      }
+
       const { error } = await admin.auth.admin.deleteUser(user.id);
       return error ? reply(500, "service") : reply(200, "deleted");
     }

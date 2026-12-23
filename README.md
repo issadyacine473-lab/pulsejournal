@@ -1,19 +1,44 @@
-# PulseJournal (sauvegarde)
+# PulseJournal — SaaS Journal de Trading
 
-Ce dépôt privé sauvegarde l'état du backend Supabase et un snapshot du build publié sur [https://pulsejournal-app.netlify.app](https://pulsejournal-app.netlify.app).
+Application SaaS complète (React 18 + Vite + TypeScript + Supabase + Stripe) déployée sur **[https://pulsejournal-app.netlify.app](https://pulsejournal-app.netlify.app)**.
 
-> **Note importante :** le code source React/TypeScript du frontend n'est **pas** présent ici. Il n'était disponible ni sur GitHub ni via Netlify (seuls les fichiers compilés minifiés sont servis). Tant que le code source n'est pas ajouté dans ce dépôt, **ne relie pas** directement le site Netlify à ce dépôt sans configurer le build et les en-têtes/redirections (`_headers`, `_redirects`), sinon la CSP et le routage SPA seraient cassés.
+## Architecture du dépôt
 
-## Structure
+- `app/` — Frontend complet React 18 + Vite + TypeScript :
+  - Pages publiques : landing (`/`), tarifs (`/tarifs`), CGU (`/cgu`), politique de confidentialité RGPD (`/confidentialite`), mentions légales (`/mentions-legales`), SEO (`robots.txt`, `sitemap.xml`, OpenGraph, PWA).
+  - Authentification : OAuth dynamique Google, GitHub, Apple et Microsoft (`/connexion`), création de compte e-mail ou identifiant privé avec code de récupération (`/inscription`), mot de passe oublié (`/mot-de-passe-oublie`), réinitialisation (`/reinitialiser`).
+  - Application (`/app/*`) : tableau de bord analytique (P&L net, winrate, espérance, profit factor, drawdown max, R moyen, courbe d'équité, calendrier mensuel, performance par setup, conversion multi-devises Frankfurter), liste et filtres de trades, formulaire complet avec compression WebP vers Supabase Storage privé (`screenshots`), multi-journaux, modèles de notes, import CSV assisté (Pro), rapports PDF mensuels/annuels (Pro), gestion du compte/export/restauration/suppression RGPD, aide IA Mistral + FAQ locale, console d'administration (`/admin`).
+  - Suivi interne sans cookies (`track_event` : pages vues + erreurs globales & `ErrorBoundary`).
+  - Configuration Netlify : `app/netlify.toml`, `app/public/_redirects`, `app/public/_headers` (CSP stricte, HSTS preload, cache immuable sur `/assets/*`).
+- `supabase/migrations/` — Toutes les migrations SQL appliquées sur le projet Supabase `zdkjbcjrmxgtuaxqmgxs` (`PulseJournal`, région UE `eu-west-3`), y compris `saas_core` et `saas_advisor_fixes`.
+- `supabase/functions/` — Les 4 Edge Functions déployées (`verify_jwt = false`, validation JWT interne + rejet des sessions anonymes) :
+  - `billing` : création de session Stripe Checkout (5 €/mois, essai 7 jours) et portail client Stripe.
+  - `stripe-webhook` : synchronisation signée (SubtleCrypto) des abonnements Stripe vers `public.subscriptions`.
+  - `cobalt-account` (v4) : création/récupération de compte par identifiant et suppression complète du compte (annulation Stripe + purge Storage `screenshots` + suppression Auth).
+  - `pulse-services` (v3) : assistant d'aide Mistral (15 rubriques) et vue d'ensemble staff (`pj_admin_overview` + 20 dernières erreurs).
+- `site-snapshot/` — Sauvegarde de l'ancien build statique initial avant refonte SaaS.
 
-- `supabase/migrations/` : les 7 migrations SQL présentes sur le projet Supabase `zdkjbcjrmxgtuaxqmgxs` (`PulseJournal`), incluant la migration de durcissement `20261223190449_pj_hardening.sql`.
-- `supabase/functions/cobalt-account/index.ts` : Edge Function de gestion de compte (`create`, `recover`, `delete`), version 3 avec limitation du nombre de tentatives sur la suppression (`verify_jwt = false`).
-- `supabase/functions/pulse-services/index.ts` : Edge Function d'assistance (Mistral) et de supervision staff (`verify_jwt = false`).
-- `site-snapshot/` : copie des fichiers compilés actuellement servis sur Netlify (`index.html`, `manifest.webmanifest`, icônes et `assets/`).
+## Développement local
 
-## Prochaines étapes
+```bash
+cd app
+npm install
+npm run dev
+```
 
-1. Ajouter le code source frontend (avec `netlify.toml` / `_headers` / `_redirects`) dans ce dépôt.
-2. Connecter Netlify à ce dépôt pour activer le déploiement continu.
-3. Migrer les captures d'écran de `cobalt_log.entry` vers Supabase Storage.
-4. Améliorer le chargement paresseux des modules (`notes`, `supabase`) et déplacer `<meta charset>` en tête du `<head>`.
+Build de production :
+
+```bash
+cd app
+npx tsc --noEmit
+npm run build
+```
+
+## Activation Phase 2 (paiements, e-mails transactionnels, Apple/Microsoft, domaine)
+
+Les fonctionnalités nécessitant des clés externes sont pilotées sans redéploiement via la table `public.app_config` (`billing_enabled`, `email_signup_enabled`) et la détection dynamique des providers OAuth Supabase :
+
+1. **Stripe (Pro à 5 €/mois + 7 jours d'essai)** : configurer `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID` et `STRIPE_WEBHOOK_SECRET` dans les secrets Edge Functions Supabase, pointer le webhook Stripe sur `https://zdkjbcjrmxgtuaxqmgxs.supabase.co/functions/v1/stripe-webhook`, puis passer `app_config.billing_enabled` à `true`.
+2. **Inscription & reset par e-mail (SMTP Resend)** : configurer le SMTP personnalisé dans Supabase Auth, vérifier les URLs de redirection (`/connexion`, `/reinitialiser`), puis passer `app_config.email_signup_enabled` à `true`.
+3. **Apple & Microsoft OAuth** : activer les providers `apple` et `azure` dans Supabase Auth ; les boutons apparaissent automatiquement sur `/connexion` et `/inscription`.
+4. **Mentions légales** : remplacer les balises `[NOM DE L'ÉDITEUR]`, `[FORME JURIDIQUE]`, `[ADRESSE]`, `[SIRET]`, `[DIRECTEUR DE PUBLICATION]` et `[E-MAIL DE CONTACT]` dans `app/src/pages/public/{TermsPage,PrivacyPage,LegalPage}.tsx`.
