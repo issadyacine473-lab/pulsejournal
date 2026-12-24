@@ -2,6 +2,7 @@ import { useApp } from "../context/AppContext";
 import { closedLabel, plainNumber, sign, signedMoney } from "../lib/format";
 import { pick, tr } from "../lib/i18n";
 import type { Journal, Trade } from "../lib/supabase";
+import { AssetBadge } from "./AssetBadge";
 import { Icon } from "./Icon";
 
 export const netOf = (t: Trade) => Number(t.pnl) - Number(t.fees || 0);
@@ -59,7 +60,7 @@ export function TradeTable({
                 <td className="t-date">{closedLabel(t.closed_at, locale)}</td>
                 <td className="t-asset">
                   <span className="asset-name">
-                    <span className="asset">{t.symbol.charAt(0).toUpperCase()}</span>
+                    <AssetBadge symbol={t.symbol} />
                     {t.symbol}
                   </span>
                 </td>
