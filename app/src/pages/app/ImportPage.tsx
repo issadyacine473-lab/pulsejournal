@@ -7,6 +7,17 @@ import {
   type Journal,
 } from "../../lib/supabase";
 import type { Database } from "../../lib/database.types";
+import {
+  detectDateOrder,
+  detectDecimalSeparator,
+  excludeExisting,
+  parseDateIso,
+  parseNumber,
+  parseSide,
+  type DateOrder,
+  type DecimalSeparator,
+} from "../../lib/csvImport";
+import { fetchAllRows } from "../../lib/fetchAll";
 import { pick, tr } from "../../lib/i18n";
 
 type TradeInsert = Database["public"]["Tables"]["trades"]["Insert"];
@@ -25,6 +36,8 @@ type MapKey =
   | "notes";
 
 type ColumnMapping = Record<MapKey, string>;
+
+const NUMERIC_FIELDS: MapKey[] = ["pnl", "fees", "entry_price", "exit_price", "quantity", "risk"];
 
 const EMPTY_MAPPING: ColumnMapping = {
   symbol: "",
@@ -143,62 +156,6 @@ function autoDetectMapping(headers: string[]): ColumnMapping {
   return next;
 }
 
-function parseNumber(raw: unknown): number | null {
-  if (raw === null || raw === undefined) return null;
-  let str = String(raw).trim();
-  if (!str) return null;
-  // Remove currency symbols and spaces (including narrow NBSP)
-  str = str.replace(/[\s\u00a0\u202f€$£CHF]/gi, "");
-  // Handle European decimal comma vs thousands separator
-  const hasComma = str.includes(",");
-  const hasDot = str.includes(".");
-  if (hasComma && hasDot) {
-    if (str.lastIndexOf(",") > str.lastIndexOf(".")) {
-      str = str.replace(/\./g, "").replace(",", ".");
-    } else {
-      str = str.replace(/,/g, "");
-    }
-  } else if (hasComma) {
-    str = str.replace(",", ".");
-  }
-  const num = Number(str);
-  return Number.isFinite(num) ? num : null;
-}
-
-function parseSide(raw: unknown): "long" | "short" {
-  const val = String(raw ?? "").trim().toLowerCase();
-  if (["short", "sell", "vente", "s", "bear", "-1", "sh"].includes(val)) {
-    return "short";
-  }
-  return "long";
-}
-
-function parseDateIso(raw: unknown): string | null {
-  const str = String(raw ?? "").trim();
-  if (!str) return null;
-
-  // Match DD/MM/YYYY or DD-MM-YYYY with optional HH:mm(:ss)
-  const frMatch = str.match(
-    /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/,
-  );
-  if (frMatch) {
-    const [, d, m, y, hh = "12", mm = "00", ss = "00"] = frMatch;
-    const day = Number(d);
-    const month = Number(m);
-    const year = Number(y);
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      const dt = new Date(
-        Date.UTC(year, month - 1, day, Number(hh), Number(mm), Number(ss)),
-      );
-      if (!Number.isNaN(dt.getTime())) return dt.toISOString();
-    }
-  }
-
-  const parsed = new Date(str);
-  if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
-  return null;
-}
-
 export default function ImportPage() {
   const { session, plan, locale, refreshPlan } = useApp();
   const [journals, setJournals] = useState<Journal[]>([]);
@@ -207,11 +164,17 @@ export default function ImportPage() {
   const [headers, setHeaders] = useState<string[]>([]);
   const [rows, setRows] = useState<Record<string, string>[]>([]);
   const [mapping, setMapping] = useState<ColumnMapping>(EMPTY_MAPPING);
+  const [decimalChoice, setDecimalChoice] = useState<DecimalSeparator | "auto">("auto");
+  const [dateChoice, setDateChoice] = useState<DateOrder | "auto">("auto");
   const [parsing, setParsing] = useState(false);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
   const [planLimited, setPlanLimited] = useState(false);
-  const [summary, setSummary] = useState<{ imported: number; skipped: number } | null>(null);
+  const [summary, setSummary] = useState<{
+    imported: number;
+    skipped: number;
+    duplicates: number;
+  } | null>(null);
 
   useEffect(() => {
     if (!session?.user || !plan?.pro) return;
@@ -227,6 +190,20 @@ export default function ImportPage() {
       });
   }, [session?.user, plan?.pro]);
 
+  const detectedDecimal = useMemo(() => {
+    const columns = NUMERIC_FIELDS.map((key) => mapping[key]).filter(Boolean);
+    return detectDecimalSeparator(rows.flatMap((row) => columns.map((col) => row[col])));
+  }, [rows, mapping]);
+  const detectedDate = useMemo(
+    () => detectDateOrder(mapping.closed_at ? rows.map((row) => row[mapping.closed_at]) : []),
+    [rows, mapping.closed_at],
+  );
+  const decimal = decimalChoice === "auto" ? detectedDecimal.value : decimalChoice;
+  const dateOrder = dateChoice === "auto" ? detectedDate.value : dateChoice;
+  const formatUncertain =
+    (decimalChoice === "auto" && detectedDecimal.ambiguous) ||
+    (dateChoice === "auto" && detectedDate.ambiguous);
+
   const mappedTrades = useMemo(() => {
     if (!mapping.symbol || !mapping.closed_at || !mapping.pnl || !journalId || !session?.user) {
       return { valid: [] as TradeInsert[], skipped: rows.length };
@@ -236,19 +213,19 @@ export default function ImportPage() {
 
     for (const row of rows) {
       const symbol = String(row[mapping.symbol] ?? "").trim().slice(0, 24);
-      const closedAt = parseDateIso(row[mapping.closed_at]);
-      const pnl = parseNumber(row[mapping.pnl]);
+      const closedAt = parseDateIso(row[mapping.closed_at], dateOrder);
+      const pnl = parseNumber(row[mapping.pnl], decimal);
 
       if (!symbol || !closedAt || pnl === null) {
         skipped++;
         continue;
       }
 
-      const fees = mapping.fees ? parseNumber(row[mapping.fees]) ?? 0 : 0;
-      const entryPrice = mapping.entry_price ? parseNumber(row[mapping.entry_price]) : null;
-      const exitPrice = mapping.exit_price ? parseNumber(row[mapping.exit_price]) : null;
-      const quantity = mapping.quantity ? parseNumber(row[mapping.quantity]) : null;
-      const risk = mapping.risk ? parseNumber(row[mapping.risk]) : null;
+      const fees = mapping.fees ? parseNumber(row[mapping.fees], decimal) ?? 0 : 0;
+      const entryPrice = mapping.entry_price ? parseNumber(row[mapping.entry_price], decimal) : null;
+      const exitPrice = mapping.exit_price ? parseNumber(row[mapping.exit_price], decimal) : null;
+      const quantity = mapping.quantity ? parseNumber(row[mapping.quantity], decimal) : null;
+      const risk = mapping.risk ? parseNumber(row[mapping.risk], decimal) : null;
       const setupRaw = mapping.setup ? String(row[mapping.setup] ?? "").trim().slice(0, 60) : "";
       const notesRaw = mapping.notes ? String(row[mapping.notes] ?? "").trim().slice(0, 8000) : "";
 
@@ -269,7 +246,7 @@ export default function ImportPage() {
       });
     }
     return { valid, skipped };
-  }, [rows, mapping, journalId, session?.user]);
+  }, [rows, mapping, journalId, session?.user, decimal, dateOrder]);
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -313,6 +290,8 @@ export default function ImportPage() {
       setHeaders(fields);
       setRows(result.data);
       setMapping(autoDetectMapping(fields));
+      setDecimalChoice("auto");
+      setDateChoice("auto");
     } catch {
       setError(
         pick(
@@ -360,11 +339,30 @@ export default function ImportPage() {
     setImporting(true);
     let imported = 0;
     try {
+      const existing = await fetchAllRows((from, to) =>
+        supabase
+          .from("trades")
+          .select("id, symbol, side, closed_at, pnl, fees, entry_price, exit_price, quantity", {
+            count: "exact",
+          })
+          .eq("journal_id", journalId)
+          .order("id")
+          .range(from, to),
+      );
+      if (existing.error) {
+        setError(existing.error.message || tr(locale, "error_generic"));
+        return;
+      }
+      const toImport = excludeExisting(mappedTrades.valid, existing.data);
+      const duplicates = mappedTrades.valid.length - toImport.length;
+
       const CHUNK_SIZE = 50;
-      for (let i = 0; i < mappedTrades.valid.length; i += CHUNK_SIZE) {
-        const chunk = mappedTrades.valid.slice(i, i + CHUNK_SIZE);
+      let failed = false;
+      for (let i = 0; i < toImport.length; i += CHUNK_SIZE) {
+        const chunk = toImport.slice(i, i + CHUNK_SIZE);
         const { error: insertErr } = await supabase.from("trades").insert(chunk);
         if (insertErr) {
+          failed = true;
           if (isPlanLimitError(insertErr)) {
             setPlanLimited(true);
             setError(tr(locale, "plan_limit_msg"));
@@ -375,8 +373,10 @@ export default function ImportPage() {
         }
         imported += chunk.length;
       }
+      if (imported > 0 || !failed) {
+        setSummary({ imported, skipped: mappedTrades.skipped, duplicates });
+      }
       if (imported > 0) {
-        setSummary({ imported, skipped: mappedTrades.skipped });
         await refreshPlan();
       }
     } catch {
@@ -470,8 +470,8 @@ export default function ImportPage() {
           <span>
             {pick(
               locale,
-              `${summary.imported} trade(s) importé(s) avec succès${summary.skipped > 0 ? ` (${summary.skipped} ligne(s) ignorée(s))` : ""}.`,
-              `${summary.imported} trade(s) imported successfully${summary.skipped > 0 ? ` (${summary.skipped} row(s) skipped)` : ""}.`,
+              `${summary.imported} trade(s) importé(s)${summary.duplicates > 0 ? `, ${summary.duplicates} doublon(s) déjà présent(s) ignoré(s)` : ""}${summary.skipped > 0 ? ` (${summary.skipped} ligne(s) ignorée(s))` : ""}.`,
+              `${summary.imported} trade(s) imported${summary.duplicates > 0 ? `, ${summary.duplicates} duplicate(s) already in this journal skipped` : ""}${summary.skipped > 0 ? ` (${summary.skipped} row(s) skipped)` : ""}.`,
             )}
           </span>
           <Link to="/app/trades" className="btn btn-sm">
@@ -534,8 +534,8 @@ export default function ImportPage() {
           <p className="muted tiny" style={{ margin: 0 }}>
             {pick(
               locale,
-              "Colonnes requises : Symbole, Date de clôture (ISO ou JJ/MM/AAAA) et PnL. Séparateurs virgule ou point-virgule détectés automatiquement. Import par lots de 50 trades.",
-              "Required columns: Symbol, Closed date (ISO or DD/MM/YYYY), and PnL. Comma or semicolon delimiters are auto-detected. Imported in batches of 50 trades.",
+              "Colonnes requises : Symbole, Date de clôture (ISO, JJ/MM/AAAA ou MM/JJ/AAAA) et PnL. Séparateurs virgule ou point-virgule détectés automatiquement. Import par lots de 50 trades.",
+              "Required columns: Symbol, Closed date (ISO, DD/MM/YYYY or MM/DD/YYYY), and PnL. Comma or semicolon delimiters are auto-detected. Imported in batches of 50 trades.",
             )}
           </p>
         </div>
@@ -579,6 +579,45 @@ export default function ImportPage() {
                 </div>
               ))}
             </div>
+
+            <div className="grid-3">
+              <div className="field">
+                <label htmlFor="import-date-order">
+                  {pick(locale, "Format des dates", "Date format")}
+                </label>
+                <select
+                  id="import-date-order"
+                  value={dateOrder}
+                  onChange={(e) => setDateChoice(e.target.value as DateOrder)}
+                >
+                  <option value="dmy">{pick(locale, "JJ/MM/AAAA", "DD/MM/YYYY")}</option>
+                  <option value="mdy">{pick(locale, "MM/JJ/AAAA (US)", "MM/DD/YYYY (US)")}</option>
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="import-decimal">
+                  {pick(locale, "Format des nombres", "Number format")}
+                </label>
+                <select
+                  id="import-decimal"
+                  value={decimal}
+                  onChange={(e) => setDecimalChoice(e.target.value as DecimalSeparator)}
+                >
+                  <option value=".">1,234.56</option>
+                  <option value=",">1.234,56</option>
+                </select>
+              </div>
+            </div>
+
+            {formatUncertain && (
+              <div className="alert alert-warn" role="status">
+                {pick(
+                  locale,
+                  "Certaines dates ou certains montants peuvent se lire de deux façons. Vérifie ces formats et l'aperçu avant d'importer.",
+                  "Some dates or amounts can be read two ways. Check these formats and the preview before importing.",
+                )}
+              </div>
+            )}
           </div>
 
           <div className="card stack">
@@ -611,13 +650,13 @@ export default function ImportPage() {
                 <tbody>
                   {previewRows.map((row, idx) => {
                     const sym = mapping.symbol ? row[mapping.symbol] : "";
-                    const dt = mapping.closed_at ? parseDateIso(row[mapping.closed_at]) : null;
-                    const pnl = mapping.pnl ? parseNumber(row[mapping.pnl]) : null;
-                    const fees = mapping.fees ? parseNumber(row[mapping.fees]) : null;
-                    const entry = mapping.entry_price ? parseNumber(row[mapping.entry_price]) : null;
-                    const exit = mapping.exit_price ? parseNumber(row[mapping.exit_price]) : null;
-                    const qty = mapping.quantity ? parseNumber(row[mapping.quantity]) : null;
-                    const risk = mapping.risk ? parseNumber(row[mapping.risk]) : null;
+                    const dt = mapping.closed_at ? parseDateIso(row[mapping.closed_at], dateOrder) : null;
+                    const pnl = mapping.pnl ? parseNumber(row[mapping.pnl], decimal) : null;
+                    const fees = mapping.fees ? parseNumber(row[mapping.fees], decimal) : null;
+                    const entry = mapping.entry_price ? parseNumber(row[mapping.entry_price], decimal) : null;
+                    const exit = mapping.exit_price ? parseNumber(row[mapping.exit_price], decimal) : null;
+                    const qty = mapping.quantity ? parseNumber(row[mapping.quantity], decimal) : null;
+                    const risk = mapping.risk ? parseNumber(row[mapping.risk], decimal) : null;
                     const setup = mapping.setup ? row[mapping.setup] : "";
                     return (
                       <tr key={idx}>

@@ -8,6 +8,7 @@ import {
   fetchFxRates,
   formatMoney,
 } from "../../lib/stats";
+import { fetchAllRows } from "../../lib/fetchAll";
 import { pick, tr } from "../../lib/i18n";
 
 type PeriodType = "monthly" | "yearly";
@@ -101,24 +102,23 @@ export default function ReportsPage() {
     setError("");
     setNotice("");
 
-    let query = supabase
-      .from("trades")
-      .select("*")
-      .gte("closed_at", periodRange.startIso)
-      .lt("closed_at", periodRange.endIso)
-      .order("closed_at", { ascending: true });
-
-    if (journalId) {
-      query = query.eq("journal_id", journalId);
-    }
-
-    query.then(({ data, error: err }) => {
+    fetchAllRows((from, to) => {
+      const query = supabase
+        .from("trades")
+        .select("*", { count: "exact" })
+        .gte("closed_at", periodRange.startIso)
+        .lt("closed_at", periodRange.endIso);
+      return (journalId ? query.eq("journal_id", journalId) : query)
+        .order("closed_at", { ascending: true })
+        .order("id")
+        .range(from, to);
+    }).then(({ data, error: err }) => {
       if (cancelled) return;
       if (err) {
         setError(err.message || tr(locale, "error_generic"));
         setTrades([]);
       } else {
-        setTrades(data ?? []);
+        setTrades(data);
       }
       setLoading(false);
     });

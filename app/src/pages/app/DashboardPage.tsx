@@ -10,6 +10,7 @@ import {
   YAxis,
 } from "recharts";
 import { useApp } from "../../context/AppContext";
+import { fetchAllRows } from "../../lib/fetchAll";
 import { pick, tr } from "../../lib/i18n";
 import {
   computeStats,
@@ -78,7 +79,14 @@ export default function DashboardPage() {
     setError(null);
     Promise.all([
       supabase.from("journals").select("*").order("created_at", { ascending: true }),
-      supabase.from("trades").select("*").order("closed_at", { ascending: true }),
+      fetchAllRows((from, to) =>
+        supabase
+          .from("trades")
+          .select("*", { count: "exact" })
+          .order("closed_at", { ascending: true })
+          .order("id")
+          .range(from, to),
+      ),
     ])
       .then(([jRes, tRes]) => {
         if (!active) return;

@@ -9,6 +9,7 @@ import {
   type NoteTemplate,
   type Trade,
 } from "../../lib/supabase";
+import { fetchAllRows } from "../../lib/fetchAll";
 import { pick, tr, type Locale } from "../../lib/i18n";
 
 const CURRENCIES = ["EUR", "USD", "GBP", "CHF", "CAD", "JPY"] as const;
@@ -187,7 +188,14 @@ export default function AccountPage() {
     try {
       const [jRes, tRes, nRes] = await Promise.all([
         supabase.from("journals").select("*").order("created_at", { ascending: true }),
-        supabase.from("trades").select("*").order("closed_at", { ascending: true }),
+        fetchAllRows((from, to) =>
+          supabase
+            .from("trades")
+            .select("*", { count: "exact" })
+            .order("closed_at", { ascending: true })
+            .order("id")
+            .range(from, to),
+        ),
         supabase.from("note_templates").select("*").order("created_at", { ascending: true }),
       ]);
       if (jRes.error || tRes.error || nRes.error) {
@@ -229,7 +237,14 @@ export default function AccountPage() {
     try {
       const [jRes, tRes, PapaMod] = await Promise.all([
         supabase.from("journals").select("id, name, currency"),
-        supabase.from("trades").select("*").order("closed_at", { ascending: true }),
+        fetchAllRows((from, to) =>
+          supabase
+            .from("trades")
+            .select("*", { count: "exact" })
+            .order("closed_at", { ascending: true })
+            .order("id")
+            .range(from, to),
+        ),
         import("papaparse"),
       ]);
       if (jRes.error || tRes.error) {

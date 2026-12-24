@@ -21,11 +21,12 @@ async function upsertSubscription(
   let uid = sub.metadata?.uid || fallbackUid || null;
 
   if (!uid && customerId) {
-    const { data } = await service
+    const { data, error } = await service
       .from("subscriptions")
       .select("owner_id")
       .eq("stripe_customer_id", customerId)
       .maybeSingle();
+    if (error) throw error;
     uid = data?.owner_id ?? null;
   }
 
@@ -59,7 +60,15 @@ async function upsertSubscription(
     },
     { onConflict: "owner_id" },
   );
-  if (error) console.error("stripe-webhook upsert error:", error);
+  if (error) {
+    // The account was deleted: retrying can never succeed.
+    if (error.code === "23503") {
+      console.warn("stripe-webhook: account no longer exists for sub", sub.id);
+      return;
+    }
+    // Surfaces as a 500 so that Stripe retries the event.
+    throw error;
+  }
 }
 
 Deno.serve(async (req) => {
@@ -107,7 +116,9 @@ Deno.serve(async (req) => {
       case "customer.subscription.created":
       case "customer.subscription.updated":
       case "customer.subscription.deleted": {
-        const sub = event.data.object as Stripe.Subscription;
+        // Events can be retried or arrive out of order: always store the current state.
+        const { id } = event.data.object as Stripe.Subscription;
+        const sub = await stripe.subscriptions.retrieve(id);
         await upsertSubscription(stripe, sub);
         break;
       }

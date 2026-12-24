@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../../context/AppContext";
+import { fetchAllRows } from "../../lib/fetchAll";
 import { pick, tr } from "../../lib/i18n";
 import { formatMoney } from "../../lib/stats";
 import { supabase, type Journal, type Trade } from "../../lib/supabase";
@@ -27,7 +28,14 @@ export default function TradesPage() {
     setError(null);
     Promise.all([
       supabase.from("journals").select("*").order("created_at", { ascending: true }),
-      supabase.from("trades").select("*").order("closed_at", { ascending: false }),
+      fetchAllRows((from, to) =>
+        supabase
+          .from("trades")
+          .select("*", { count: "exact" })
+          .order("closed_at", { ascending: false })
+          .order("id")
+          .range(from, to),
+      ),
     ])
       .then(([jRes, tRes]) => {
         if (!active) return;
