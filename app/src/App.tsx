@@ -4,6 +4,8 @@ import { AppProvider } from "./context/AppContext";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { PublicLayout } from "./components/PublicLayout";
 import { AppLayout } from "./components/AppLayout";
+import { AuthLayout } from "./components/AuthLayout";
+import { DemoLayout } from "./components/DemoLayout";
 import { trackEvent } from "./lib/track";
 
 // Eager public & auth pages (small)
@@ -19,6 +21,7 @@ import ResetPasswordPage from "./pages/auth/ResetPasswordPage";
 
 // Lazy-loaded app & heavy routes
 const DashboardPage = React.lazy(() => import("./pages/app/DashboardPage"));
+const DemoPage = React.lazy(() => import("./pages/demo/DemoPage"));
 const TradesPage = React.lazy(() => import("./pages/app/TradesPage"));
 const TradeFormPage = React.lazy(() => import("./pages/app/TradeFormPage"));
 const JournalsPage = React.lazy(() => import("./pages/app/JournalsPage"));
@@ -33,6 +36,7 @@ function PageTracker() {
   const location = useLocation();
   useEffect(() => {
     trackEvent("pageview", location.pathname);
+    if (!location.hash) window.scrollTo(0, 0);
   }, [location.pathname]);
   return null;
 }
@@ -59,14 +63,26 @@ export default function App() {
                 <Route path="/cgu" element={<TermsPage />} />
                 <Route path="/confidentialite" element={<PrivacyPage />} />
                 <Route path="/mentions-legales" element={<LegalPage />} />
+              </Route>
+
+              <Route element={<AuthLayout />}>
                 <Route path="/connexion" element={<LoginPage />} />
                 <Route path="/inscription" element={<SignupPage />} />
                 <Route path="/mot-de-passe-oublie" element={<ForgotPasswordPage />} />
                 <Route path="/reinitialiser" element={<ResetPasswordPage />} />
               </Route>
 
+              <Route element={<DemoLayout />}>
+                <Route path="/demo" element={<DemoPage view="bilan" />} />
+                <Route path="/demo/journal" element={<DemoPage view="journal" />} />
+                <Route path="/demo/calendrier" element={<DemoPage view="calendrier" />} />
+                <Route path="/demo/analyses" element={<DemoPage view="analyses" />} />
+              </Route>
+
               <Route element={<AppLayout />}>
-                <Route path="/app" element={<DashboardPage />} />
+                <Route path="/app" element={<DashboardPage view="bilan" />} />
+                <Route path="/app/calendrier" element={<DashboardPage view="calendrier" />} />
+                <Route path="/app/analyses" element={<DashboardPage view="analyses" />} />
                 <Route path="/app/trades" element={<TradesPage />} />
                 <Route path="/app/trades/nouveau" element={<TradeFormPage />} />
                 <Route path="/app/trades/:id" element={<TradeFormPage />} />

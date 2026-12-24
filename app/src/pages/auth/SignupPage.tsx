@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
+import { PasswordInput } from "../../components/PasswordInput";
 import { useApp } from "../../context/AppContext";
 import {
   callEdge,
@@ -453,8 +454,8 @@ export default function SignupPage() {
         <p className="muted small">
           {pick(
             locale,
-            "Commence ton journal de trading en quelques secondes.",
-            "Start your trading journal in seconds.",
+            "Retrouve tes notes et tes bilans sur tous tes appareils.",
+            "Your notes and reviews, on all your devices.",
           )}
         </p>
 
@@ -529,9 +530,8 @@ export default function SignupPage() {
                       "Password (12 chars min.)",
                     )}
                   </label>
-                  <input
+                  <PasswordInput
                     id="signup-password"
-                    type="password"
                     autoComplete="new-password"
                     minLength={12}
                     value={emailPassword}
@@ -618,9 +618,8 @@ export default function SignupPage() {
                       "Password (12 chars min.)",
                     )}
                   </label>
-                  <input
+                  <PasswordInput
                     id="signup-handle-password"
-                    type="password"
                     autoComplete="new-password"
                     minLength={12}
                     value={handlePassword}
@@ -634,9 +633,8 @@ export default function SignupPage() {
                   <label htmlFor="signup-handle-confirm">
                     {pick(locale, "Confirmer le mot de passe", "Confirm password")}
                   </label>
-                  <input
+                  <PasswordInput
                     id="signup-handle-confirm"
-                    type="password"
                     autoComplete="new-password"
                     minLength={12}
                     value={handlePasswordConfirm}

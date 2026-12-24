@@ -3,7 +3,6 @@ export type Locale = "fr" | "en";
 const dict: Record<Locale, Record<string, string>> = {
   fr: {
     brand: "PulseJournal",
-    nav_features: "Fonctionnalités",
     nav_pricing: "Tarifs",
     nav_login: "Connexion",
     nav_signup: "Créer un compte",
@@ -40,7 +39,6 @@ const dict: Record<Locale, Record<string, string>> = {
   },
   en: {
     brand: "PulseJournal",
-    nav_features: "Features",
     nav_pricing: "Pricing",
     nav_login: "Sign in",
     nav_signup: "Sign up",

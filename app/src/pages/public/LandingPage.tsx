@@ -1,406 +1,259 @@
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { AssetBars, Metrics } from "../../components/DashboardView";
+import { EquityLine } from "../../components/EquityLine";
+import { Icon } from "../../components/Icon";
+import { MonthCalendar } from "../../components/MonthCalendar";
+import { Scene } from "../../components/Scene";
+import { netOf, TradeTable } from "../../components/TradeTable";
 import { useApp } from "../../context/AppContext";
+import { DEMO_JOURNAL, DEMO_MONTH, demoTrades } from "../../lib/demo";
 import { pick } from "../../lib/i18n";
+import { computeStats } from "../../lib/stats";
 
-const SAMPLE_POINTS = [
-  { x: 0, y: 112 },
-  { x: 52, y: 102 },
-  { x: 104, y: 108 },
-  { x: 156, y: 86 },
-  { x: 208, y: 92 },
-  { x: 260, y: 68 },
-  { x: 312, y: 74 },
-  { x: 364, y: 50 },
-  { x: 416, y: 56 },
-  { x: 468, y: 34 },
-  { x: 520, y: 20 },
-];
-
-const CURVE_PATH = SAMPLE_POINTS.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
-const AREA_PATH = `${CURVE_PATH} L 520 130 L 0 130 Z`;
+type Tab = "journal" | "performances" | "calendrier";
 
 export default function LandingPage() {
   const { locale, session, config } = useApp();
+  const { hash, key } = useLocation();
+  const navigate = useNavigate();
+  const [tab, setTab] = useState<Tab>("journal");
 
-  const features = [
+  const trades = useMemo(() => demoTrades(locale), [locale]);
+  const stats = useMemo(() => computeStats(trades), [trades]);
+  const assets = useMemo(() => {
+    const totals: Record<string, number> = {};
+    for (const t of trades) totals[t.symbol] = (totals[t.symbol] ?? 0) + netOf(t);
+    return Object.entries(totals)
+      .map(([name, pnl]) => ({ name, pnl }))
+      .sort((a, b) => b.pnl - a.pnl);
+  }, [trades]);
+
+  useEffect(() => {
+    if (hash === "#apercu") document.getElementById("apercu")?.scrollIntoView({ behavior: "smooth" });
+  }, [hash, key]);
+
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "journal", label: "Journal" },
+    { id: "performances", label: pick(locale, "Performances", "Performance") },
+    { id: "calendrier", label: pick(locale, "Calendrier", "Calendar") },
+  ];
+
+  const plans = [
     {
-      title: pick(locale, "Multi-journaux", "Multi-journals"),
-      desc: pick(
-        locale,
-        "Sépare tes stratégies (swing, intraday, crypto, prop firm ou démo) dans des journaux indépendants avec leurs propres devises et règles.",
-        "Separate your strategies (swing, intraday, crypto, prop firm, or demo) into independent journals with their own currencies and rules.",
-      ),
+      name: pick(locale, "Gratuit", "Free"),
+      price: "0 €",
+      note: pick(locale, "Pour démarrer, sans carte bancaire.", "To get started, no card needed."),
+      items: [
+        pick(locale, "1 journal actif", "1 active journal"),
+        pick(locale, "30 opérations par mois", "30 trades per month"),
+        pick(locale, "Statistiques complètes et export", "Full analytics and export"),
+      ],
     },
     {
-      title: pick(locale, "Statistiques avancées", "Advanced analytics"),
-      desc: pick(
+      name: "Pro",
+      price: `${config.pro_price_eur} €`,
+      note: pick(
         locale,
-        "Courbe de capital, win rate, profit factor, ratio R moyen, drawdown et calendrier PnL mensuel calculés automatiquement.",
-        "Equity curve, win rate, profit factor, average R-multiple, drawdown, and monthly PnL calendar calculated automatically.",
+        `${config.trial_days} jours d’essai gratuit.`,
+        `${config.trial_days}-day free trial.`,
       ),
-    },
-    {
-      title: pick(locale, "Captures privées", "Private screenshots"),
-      desc: pick(
-        locale,
-        "Attache tes graphiques avant et après exécution. Tes images sont stockées dans un bucket privé chiffré, accessibles uniquement via URL signée.",
-        "Attach before and after charts. Your images live in an encrypted private bucket, accessible only via signed URLs.",
-      ),
-    },
-    {
-      title: pick(locale, "Import CSV", "CSV Import"),
-      desc: pick(
-        locale,
-        "Importe rapidement l'historique de ton courtier ou plateforme avec correspondance des colonnes assistée et aperçu avant validation.",
-        "Quickly bring in your broker or platform history with assisted column mapping and a preview before saving.",
-      ),
-    },
-    {
-      title: pick(locale, "Rapports PDF", "PDF Reports"),
-      desc: pick(
-        locale,
-        "Génère des bilans mensuels et annuels propres et lisibles en un clic pour archiver tes performances ou préparer tes revues.",
-        "Generate clean, readable monthly and annual summaries in one click to archive your performance or prepare reviews.",
-      ),
-    },
-    {
-      title: pick(locale, "Confidentialité", "Privacy first"),
-      desc: pick(
-        locale,
-        "Hébergement en Union européenne (eu-west-3), aucune publicité, aucun cookie de suivi, isolation stricte de tes données et export intégral à tout moment.",
-        "Hosted in the EU (eu-west-3), zero ads, no tracking cookies, strict tenant isolation, and full data export at any time.",
-      ),
+      items: [
+        pick(locale, "Journaux et opérations illimités", "Unlimited journals and trades"),
+        pick(locale, "Captures d’écran privées", "Private screenshots"),
+        pick(locale, "Import CSV et rapports PDF", "CSV import and PDF reports"),
+      ],
     },
   ];
 
-  const faqs = [
-    {
-      q: pick(
+  const faqs: [string, string][] = [
+    [
+      pick(locale, "Que devient ma démo si je crée un compte ?", "What happens to my demo when I sign up?"),
+      pick(
         locale,
-        "Puis-je me connecter avec Google ou GitHub ?",
-        "Can I sign in with Google or GitHub?",
+        "La démo est un exemple en lecture seule avec des données fictives. Ton journal personnel démarre vide.",
+        "The demo is a read-only example with fictional data. Your personal journal starts empty.",
       ),
-      a: pick(
+    ],
+    [
+      pick(locale, "Où sont enregistrées mes notes ?", "Where are my notes stored?"),
+      pick(
         locale,
-        "Oui. PulseJournal prend en charge la connexion OAuth sécurisée via Google et GitHub (ainsi que Apple, Microsoft ou identifiant/mot de passe lorsqu'ils sont activés). Aucun mot de passe tiers n'est stocké par nos soins.",
-        "Yes. PulseJournal supports secure OAuth sign-in with Google and GitHub (plus Apple, Microsoft, or email/password when enabled). We never store third-party passwords.",
+        "Tes fiches sont enregistrées dans ton compte, hébergé dans l’Union européenne chez Supabase. Chaque compte n’accède qu’à ses propres données, et tu peux tout exporter depuis la page Compte.",
+        "Your entries are saved in your account, hosted in the European Union with Supabase. Each account only sees its own data, and you can export everything from the Account page.",
       ),
-    },
-    {
-      q: pick(
+    ],
+    [
+      pick(locale, "Comment récupérer mon accès ?", "How can I recover my account?"),
+      pick(
         locale,
-        "Mes données de trading restent-elles privées ?",
-        "Does my trading data stay private?",
+        "Avec un identifiant, choisis « Mot de passe oublié ? » et utilise ton code de récupération. Conserve le nouveau code après la réinitialisation. Si tu as perdu à la fois ton mot de passe et ton code, l’accès ne peut pas être rétabli.",
+        "For username accounts, select “Forgot password?” and enter your recovery code. Save the new code after resetting. Without both a password and a recovery code, access cannot be restored.",
       ),
-      a: pick(
+    ],
+    [
+      pick(locale, "Comment annuler mon abonnement Pro ?", "How do I cancel my Pro subscription?"),
+      pick(
         locale,
-        "Absolument. Tes journaux, trades, notes et captures sont isolés par sécurité au niveau ligne (RLS) sur Supabase (région UE eu-west-3). Nous n'affichons aucune publicité, n'utilisons aucun cookie publicitaire et ne revendons aucune donnée.",
-        "Absolutely. Your journals, trades, notes, and screenshots are isolated with Row Level Security (RLS) on Supabase (EU region eu-west-3). We show zero ads, use no ad cookies, and never sell your data.",
+        "Depuis la page Compte, à tout moment. L’accès Pro reste actif jusqu’à la fin de la période payée, puis ton compte repasse en Gratuit sans perte de données.",
+        "From the Account page, at any time. Pro stays active until the end of the paid period, then your account goes back to Free without losing data.",
       ),
-    },
-    {
-      q: pick(
+    ],
+    [
+      pick(locale, "Puis-je passer un ordre ici ?", "Can I place an order here?"),
+      pick(
         locale,
-        "Quelles sont les limites du plan Gratuit ?",
-        "What are the limits of the Free plan?",
+        "Non. PulseJournal sert à relire les opérations déjà clôturées. Il ne se connecte à aucun courtier et n’exécute aucun ordre.",
+        "No. PulseJournal records closed trades only. It does not connect to brokers or execute orders.",
       ),
-      a: pick(
-        locale,
-        "Le plan Gratuit permet de créer 1 journal actif et d'enregistrer jusqu'à 30 trades par mois, avec accès aux statistiques complètes et à l'export JSON/CSV. Il est idéal pour démarrer sans engagement.",
-        "The Free plan includes 1 active journal and up to 30 trades per month, with full analytics and JSON/CSV export. It's ideal for getting started with no commitment.",
-      ),
-    },
-    {
-      q: pick(
-        locale,
-        "Comment annuler mon abonnement Pro ?",
-        "How do I cancel my Pro subscription?",
-      ),
-      a: pick(
-        locale,
-        "Tu peux annuler à tout moment depuis la page Compte via le portail client Stripe en deux clics. Ton accès Pro reste actif jusqu'à la fin de la période déjà facturée, puis ton compte repasse automatiquement en Gratuit sans perte de données.",
-        "You can cancel anytime from the Account page via the Stripe customer portal in two clicks. Your Pro access stays active until the end of the current billing period, then automatically reverts to Free without losing your data.",
-      ),
-    },
+    ],
   ];
 
   return (
     <>
-      <section className="hero">
-        <div className="container">
-          <span className="badge badge-pro">
-            {pick(locale, "Journal de trading privé", "Private trading journal")}
-          </span>
-          <h1>
+      <section className="ink">
+        <Scene />
+        <div className="lead">
+          <h1>{pick(locale, "Ton journal de trading.", "Your trading journal.")}</h1>
+          <p>
             {pick(
               locale,
-              "Analyse tes trades avec rigueur, en toute confidentialité.",
-              "Review your trades with discipline, in complete privacy.",
-            )}
-          </h1>
-          <p className="lead">
-            {pick(
-              locale,
-              "PulseJournal centralise tes journaux, statistiques, captures d'écran privées et rapports PDF dans une interface sobre, rapide et sans cookies publicitaires.",
-              "PulseJournal brings together your journals, analytics, private chart screenshots, and PDF reports in a clean, fast interface with zero ad cookies.",
+              "Garde une trace de chaque opération clôturée, de tes décisions et de tes résultats.",
+              "Keep a record of every closed trade, your decisions and your results.",
             )}
           </p>
-          <div className="row" style={{ justifyContent: "center" }}>
-            <Link
-              to={session ? "/app" : "/inscription"}
-              className="btn btn-primary btn-lg"
-            >
+          <div className="lead-buttons">
+            <Link to={session ? "/app" : "/inscription"} className="btn btn-primary">
               {session
-                ? pick(locale, "Ouvrir l'application", "Open the app")
-                : pick(locale, "Commencer gratuitement", "Start for free")}
+                ? pick(locale, "Ouvrir mon journal", "Open my journal")
+                : pick(locale, "Créer mon compte", "Create my account")}
+              <Icon name="arrow-right" />
             </Link>
-            <Link to="/tarifs" className="btn btn-lg">
-              {pick(locale, "Voir les tarifs", "View pricing")}
+            <Link to="/demo" className="btn secondary">
+              {pick(locale, "Explorer la démo", "Explore the demo")}
             </Link>
           </div>
-
-          <div
-            className="preview-mock"
-            aria-label={pick(
-              locale,
-              "Aperçu de tableau de bord PulseJournal (données d'exemple)",
-              "PulseJournal dashboard preview (sample data)",
-            )}
-          >
-            <div className="row-between mb-2">
-              <div className="row" style={{ gap: "0.5rem" }}>
-                <span className="chip">
-                  {pick(locale, "Journal principal · EUR", "Main journal · EUR")}
-                </span>
-                <span className="tiny muted">
-                  {pick(locale, "Données d'exemple", "Sample data")}
-                </span>
-              </div>
-              <span className="badge badge-pro">
-                {pick(locale, "30 derniers jours", "Last 30 days")}
-              </span>
-            </div>
-
-            <div className="grid-4">
-              <div className="kpi-card">
-                <div className="kpi-label">{pick(locale, "PnL net", "Net PnL")}</div>
-                <div className="kpi-value gain">+2 480 €</div>
-              </div>
-              <div className="kpi-card">
-                <div className="kpi-label">{pick(locale, "Win rate", "Win rate")}</div>
-                <div className="kpi-value">61,4 %</div>
-              </div>
-              <div className="kpi-card">
-                <div className="kpi-label">
-                  {pick(locale, "Profit factor", "Profit factor")}
-                </div>
-                <div className="kpi-value">2,18</div>
-              </div>
-              <div className="kpi-card">
-                <div className="kpi-label">
-                  {pick(locale, "Ratio R moyen", "Average R")}
-                </div>
-                <div className="kpi-value gain">+1,42 R</div>
-              </div>
-            </div>
-
-            <div className="card mt-2" style={{ background: "rgba(3, 4, 5, 0.55)" }}>
-              <div className="row-between mb-2">
-                <span className="small muted">
-                  {pick(locale, "Courbe de capital simulée", "Simulated equity curve")}
-                </span>
-                <span className="small gain">+12,4 %</span>
-              </div>
-              <svg
-                viewBox="0 0 520 130"
-                width="100%"
-                height="130"
-                role="img"
-                aria-label={pick(
-                  locale,
-                  "Graphique illustrant une courbe de capital en hausse",
-                  "Illustration chart showing an upward equity curve",
-                )}
-                style={{ display: "block" }}
-              >
-                <defs>
-                  <linearGradient id="pjCurveGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.32" />
-                    <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                <line x1="0" y1="32" x2="520" y2="32" stroke="#1e2633" strokeDasharray="4 4" />
-                <line x1="0" y1="68" x2="520" y2="68" stroke="#1e2633" strokeDasharray="4 4" />
-                <line x1="0" y1="104" x2="520" y2="104" stroke="#1e2633" strokeDasharray="4 4" />
-                <path d={AREA_PATH} fill="url(#pjCurveGrad)" />
-                <path
-                  d={CURVE_PATH}
-                  fill="none"
-                  stroke="#22d3ee"
-                  strokeWidth="2.5"
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                />
-                {SAMPLE_POINTS.map((p, idx) => (
-                  <circle
-                    key={idx}
-                    cx={p.x}
-                    cy={p.y}
-                    r={idx === SAMPLE_POINTS.length - 1 ? 4.5 : 2.5}
-                    fill={idx === SAMPLE_POINTS.length - 1 ? "#22c55e" : "#22d3ee"}
-                  />
-                ))}
-              </svg>
-            </div>
-          </div>
+          <small>
+            {pick(locale, "Démo sans inscription · Données fictives", "No sign-up demo · Fictional data")}
+          </small>
         </div>
+        <button
+          type="button"
+          className="explore"
+          aria-label={pick(locale, "Voir l’aperçu", "See the preview")}
+          onClick={() => document.getElementById("apercu")?.scrollIntoView({ behavior: "smooth" })}
+        >
+          <Icon name="arrow-down" />
+        </button>
       </section>
 
-      <section id="fonctionnalites" className="section">
-        <div className="container">
-          <div style={{ maxWidth: 640, marginBottom: "1.75rem" }}>
-            <h2>
+      <div className="showcase" id="apercu">
+        <section className="archive-row">
+          <img src="/archive.webp" width="1672" height="941" alt="" loading="lazy" />
+          <div>
+            <small>{pick(locale, "DÉMONSTRATION   /   NOVEMBRE 2026", "DEMO   /   NOVEMBER 2026")}</small>
+            <h2>{pick(locale, "Un mois dans PulseJournal.", "A month in PulseJournal.")}</h2>
+            <p>
               {pick(
                 locale,
-                "Tout ce qu'il faut pour progresser avec méthode",
-                "Everything you need to improve systematically",
-              )}
-            </h2>
-            <p className="muted">
-              {pick(
-                locale,
-                "Conçu pour aller droit à l'essentiel : saisir vite, analyser juste, protéger tes données.",
-                "Built to stay focused: log fast, analyze accurately, and protect your data.",
+                "Ouvre une fiche, suis l’évolution du résultat net ou sélectionne une journée pour retrouver les notes de séance.",
+                "Open an entry, follow the net result or pick a day to find your session notes.",
               )}
             </p>
           </div>
-          <div className="grid-3">
-            {features.map((f) => (
-              <div key={f.title} className="card">
-                <h3>{f.title}</h3>
-                <p className="muted small" style={{ marginBottom: 0 }}>
-                  {f.desc}
-                </p>
+        </section>
+
+        <div className="tabs" role="tablist">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              className={tab === t.id ? "active" : ""}
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div className="exhibit" role="tabpanel">
+          {tab === "journal" && (
+            <TradeTable
+              trades={[...trades].reverse().slice(0, 4)}
+              journals={[DEMO_JOURNAL]}
+              onOpen={(t) => navigate(`/demo/journal?q=${t.symbol}`)}
+            />
+          )}
+          {tab === "performances" && (
+            <>
+              <Metrics stats={stats} currency="EUR" />
+              <div className="dual">
+                <div className="exhibit-graph">
+                  <EquityLine
+                    values={stats.equityCurve.map((p) => p.equity)}
+                    label={pick(locale, "Résultat net cumulé", "Cumulative net result")}
+                  />
+                </div>
+                <div>
+                  <AssetBars
+                    rows={assets}
+                    currency="EUR"
+                    onOpen={(s) => navigate(`/demo/journal?q=${s}`)}
+                  />
+                </div>
+              </div>
+            </>
+          )}
+          {tab === "calendrier" && (
+            <MonthCalendar
+              month={DEMO_MONTH}
+              dailyPnl={stats.dailyPnl}
+              currency="EUR"
+              onDay={(d) => navigate(`/demo/journal?from=${d}&to=${d}`)}
+            />
+          )}
+        </div>
+
+        <section className="questions plans">
+          <div>
+            <h2>{pick(locale, "Tarifs", "Pricing")}</h2>
+            <Link to="/tarifs" className="title-link">
+              {pick(locale, "Voir le détail", "See the details")} <Icon name="arrow-right" />
+            </Link>
+          </div>
+          <div className="plan-list">
+            {plans.map((p) => (
+              <div key={p.name}>
+                <small>{p.name}</small>
+                <h3>
+                  {p.price} <span>{pick(locale, "/ mois", "/ month")}</span>
+                </h3>
+                <p>{p.note}</p>
+                <ul>
+                  {p.items.map((i) => (
+                    <li key={i}>{i}</li>
+                  ))}
+                </ul>
               </div>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="section">
-        <div className="container">
-          <div className="row-between mb-2">
-            <div>
-              <h2>{pick(locale, "Des tarifs simples et transparents", "Simple, transparent pricing")}</h2>
-              <p className="muted" style={{ marginBottom: 0 }}>
-                {pick(
-                  locale,
-                  "Commence gratuitement et passe à Pro quand tu as besoin d'aller plus loin.",
-                  "Start for free and upgrade to Pro whenever you need more capacity.",
-                )}
-              </p>
-            </div>
-            <Link to="/tarifs" className="link small">
-              {pick(locale, "Comparer les offres en détail →", "Compare plans in detail →")}
-            </Link>
-          </div>
-
-          <div className="grid-2 mt-2">
-            <div className="card">
-              <span className="badge badge-free">{pick(locale, "GRATUIT", "FREE")}</span>
-              <div className="price-big mt-1">
-                0 € <span className="muted small" style={{ fontWeight: 400 }}>{pick(locale, "/mois", "/mo")}</span>
-              </div>
-              <ul className="check-list small">
-                <li>{pick(locale, "1 journal actif", "1 active journal")}</li>
-                <li>{pick(locale, "Jusqu'à 30 trades par mois", "Up to 30 trades per month")}</li>
-                <li>{pick(locale, "Statistiques complètes & export JSON/CSV", "Full analytics & JSON/CSV export")}</li>
-              </ul>
-              <Link to="/tarifs" className="btn full mt-1">
-                {pick(locale, "Découvrir l'offre Gratuite", "Explore Free plan")}
-              </Link>
-            </div>
-
-            <div className="card card-highlight">
-              <div className="row-between">
-                <span className="badge badge-pro">PRO</span>
-                <span className="tiny muted">
-                  {pick(
-                    locale,
-                    `Essai ${config.trial_days} jours gratuit`,
-                    `${config.trial_days}-day free trial`,
-                  )}
-                </span>
-              </div>
-              <div className="price-big mt-1">
-                {config.pro_price_eur} €{" "}
-                <span className="muted small" style={{ fontWeight: 400 }}>
-                  {pick(locale, "/mois", "/mo")}
-                </span>
-              </div>
-              <ul className="check-list small">
-                <li>{pick(locale, "Journaux et trades illimités", "Unlimited journals & trades")}</li>
-                <li>{pick(locale, "Captures d'écran privées chiffrées", "Encrypted private screenshots")}</li>
-                <li>{pick(locale, "Import CSV assisté & rapports PDF", "Assisted CSV import & PDF reports")}</li>
-              </ul>
-              <Link to="/tarifs" className="btn btn-primary full mt-1">
-                {pick(locale, "Voir l'offre Pro", "See Pro plan")}
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="container" style={{ maxWidth: 820 }}>
+        <section className="questions">
           <h2>{pick(locale, "Questions fréquentes", "Frequently asked questions")}</h2>
-          <div className="mt-2">
-            {faqs.map((item) => (
-              <details key={item.q} className="faq-item">
-                <summary>{item.q}</summary>
-                <p>{item.a}</p>
+          <div>
+            {faqs.map(([q, a]) => (
+              <details key={q}>
+                <summary>
+                  {q} <Icon name="plus" size={18} />
+                </summary>
+                <p>{a}</p>
               </details>
             ))}
           </div>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="container">
-          <div
-            className="card card-highlight"
-            style={{ textAlign: "center", padding: "2.5rem 1.5rem" }}
-          >
-            <h2>
-              {pick(
-                locale,
-                "Prêt à structurer ton journal de trading ?",
-                "Ready to structure your trading journal?",
-              )}
-            </h2>
-            <p className="muted" style={{ maxWidth: 520, margin: "0 auto 1.5rem" }}>
-              {pick(
-                locale,
-                "Crée ton compte gratuitement en moins d'une minute avec Google ou GitHub et enregistre ton premier trade.",
-                "Create your free account in under a minute with Google or GitHub and log your first trade.",
-              )}
-            </p>
-            <div className="row" style={{ justifyContent: "center" }}>
-              <Link
-                to={session ? "/app" : "/inscription"}
-                className="btn btn-primary btn-lg"
-              >
-                {session
-                  ? pick(locale, "Accéder à mon tableau de bord", "Go to my dashboard")
-                  : pick(locale, "Créer mon compte gratuit", "Create my free account")}
-              </Link>
-              <Link to="/tarifs" className="btn btn-lg">
-                {pick(locale, "Tarifs", "Pricing")}
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
+        </section>
+      </div>
     </>
   );
 }

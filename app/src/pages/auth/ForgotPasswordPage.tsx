@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { PasswordInput } from "../../components/PasswordInput";
 import { useApp } from "../../context/AppContext";
 import { callEdge, randomHex32, supabase } from "../../lib/supabase";
 import { pick, type Locale } from "../../lib/i18n";
@@ -423,9 +424,8 @@ export default function ForgotPasswordPage() {
                   "New password (12 chars min.)",
                 )}
               </label>
-              <input
+              <PasswordInput
                 id="recover-password"
-                type="password"
                 autoComplete="new-password"
                 minLength={12}
                 value={newPassword}
@@ -439,9 +439,8 @@ export default function ForgotPasswordPage() {
               <label htmlFor="recover-confirm">
                 {pick(locale, "Confirmer le mot de passe", "Confirm password")}
               </label>
-              <input
+              <PasswordInput
                 id="recover-confirm"
-                type="password"
                 autoComplete="new-password"
                 minLength={12}
                 value={confirmPassword}

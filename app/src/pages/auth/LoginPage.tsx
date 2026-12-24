@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { PasswordInput } from "../../components/PasswordInput";
 import { useApp } from "../../context/AppContext";
 import {
   fetchOAuthProviders,
@@ -260,8 +261,8 @@ export default function LoginPage() {
         <p className="muted small">
           {pick(
             locale,
-            "Accède à ton journal de trading privé.",
-            "Access your private trading journal.",
+            "Retrouve ton journal sur tous tes appareils.",
+            "Your journal, on all your devices.",
           )}
         </p>
 
@@ -306,7 +307,7 @@ export default function LoginPage() {
               autoComplete="username"
               autoCapitalize="none"
               spellCheck={false}
-              placeholder={pick(locale, "vous@exemple.com ou pseudo", "you@example.com or handle")}
+              placeholder={pick(locale, "ex. carnet_bleu", "e.g. blue_book")}
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
               disabled={isLocked}
@@ -323,9 +324,8 @@ export default function LoginPage() {
                 {pick(locale, "Mot de passe oublié ?", "Forgot password?")}
               </Link>
             </div>
-            <input
+            <PasswordInput
               id="login-password"
-              type="password"
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

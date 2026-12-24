@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { PasswordInput } from "../../components/PasswordInput";
 import { useApp } from "../../context/AppContext";
 import { supabase } from "../../lib/supabase";
 import { pick } from "../../lib/i18n";
@@ -180,9 +181,8 @@ export default function ResetPasswordPage() {
                     "New password (12 chars min.)",
                   )}
                 </label>
-                <input
+                <PasswordInput
                   id="reset-password"
-                  type="password"
                   autoComplete="new-password"
                   minLength={12}
                   value={password}
@@ -196,9 +196,8 @@ export default function ResetPasswordPage() {
                 <label htmlFor="reset-confirm">
                   {pick(locale, "Confirmer le mot de passe", "Confirm password")}
                 </label>
-                <input
+                <PasswordInput
                   id="reset-confirm"
-                  type="password"
                   autoComplete="new-password"
                   minLength={12}
                   value={confirmPassword}
