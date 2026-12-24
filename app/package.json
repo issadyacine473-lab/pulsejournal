@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview --port 4173",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "deploy:cloudflare": "npm run build && node cloudflare/build.mjs && npx wrangler@4 deploy"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",

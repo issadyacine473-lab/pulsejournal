@@ -20,7 +20,7 @@ Deno.serve(async (req) => {
   const origin = req.headers.get("origin") || "";
   const headers = {
     "Access-Control-Allow-Origin":
-      /^(https:\/\/pulsejournal-app\.netlify\.app|http:\/\/(localhost|127\.0\.0\.1):\d+)$/.test(
+      /^(https:\/\/pulsejournal-app\.netlify\.app|https:\/\/pulsejournal\.issadyacine473\.workers\.dev|http:\/\/(localhost|127\.0\.0\.1):\d+)$/.test(
         origin,
       )
         ? origin

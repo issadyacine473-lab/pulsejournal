@@ -5,7 +5,7 @@ const api = Deno.env.get("SUPABASE_URL")!;
 const stripeKey = Deno.env.get("STRIPE_SECRET_KEY")?.trim();
 const priceId = Deno.env.get("STRIPE_PRICE_ID")?.trim();
 const siteUrl =
-  Deno.env.get("SITE_URL")?.trim() || "https://pulsejournal-app.netlify.app";
+  Deno.env.get("SITE_URL")?.trim() || "https://pulsejournal.issadyacine473.workers.dev";
 
 const service = createClient(api, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -15,7 +15,7 @@ function corsHeaders(req: Request) {
   const origin = req.headers.get("origin") || "";
   return {
     "Access-Control-Allow-Origin":
-      /^(https:\/\/pulsejournal-app\.netlify\.app|http:\/\/(localhost|127\.0\.0\.1):\d+)$/.test(
+      /^(https:\/\/pulsejournal-app\.netlify\.app|https:\/\/pulsejournal\.issadyacine473\.workers\.dev|http:\/\/(localhost|127\.0\.0\.1):\d+)$/.test(
         origin,
       )
         ? origin
