@@ -74,6 +74,21 @@ export function parseNumber(raw: unknown, decimal: DecimalSeparator = "."): numb
   return cleaned.negative && num !== 0 ? -num : num;
 }
 
+/**
+ * MT4/MT5 and others export costs as negative amounts, while fees are stored as positive
+ * costs. The sign is decided for the whole file so that credits (positive swaps) stay credits.
+ */
+export function feesAreNegative(values: Iterable<number | null>): boolean {
+  let negative = 0;
+  let positive = 0;
+  for (const v of values) {
+    if (v === null) continue;
+    if (v < 0) negative++;
+    else if (v > 0) positive++;
+  }
+  return negative > positive;
+}
+
 export function parseSide(raw: unknown): "long" | "short" {
   const val = String(raw ?? "").trim().toLowerCase();
   if (["short", "sell", "vente", "s", "bear", "-1", "sh"].includes(val)) {

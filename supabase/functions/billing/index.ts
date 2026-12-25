@@ -58,20 +58,25 @@ Deno.serve(async (req) => {
 
     const stripe = new Stripe(stripeKey, { apiVersion: "2025-02-24.acacia" });
 
-    const { data: existing } = await service
+    const { data: existing, error: existingErr } = await service
       .from("subscriptions")
       .select("stripe_customer_id, stripe_subscription_id")
       .eq("owner_id", user.id)
       .maybeSingle();
+    if (existingErr) throw existingErr;
+
+    const openPortal = async (customer: string) => {
+      const portal = await stripe.billingPortal.sessions.create({
+        customer,
+        return_url: `${siteUrl}/app/compte`,
+      });
+      return reply({ url: portal.url });
+    };
 
     if (action === "portal") {
       if (!existing?.stripe_customer_id)
         return reply({ error: "no_customer" }, 400);
-      const portal = await stripe.billingPortal.sessions.create({
-        customer: existing.stripe_customer_id,
-        return_url: `${siteUrl}/app/compte`,
-      });
-      return reply({ url: portal.url });
+      return await openPortal(existing.stripe_customer_id);
     }
 
     if (!priceId) return reply({ error: "billing_disabled" }, 503);
@@ -86,7 +91,7 @@ Deno.serve(async (req) => {
         metadata: { uid: user.id },
       });
       customerId = customer.id;
-      await service.from("subscriptions").upsert(
+      const { error: saveErr } = await service.from("subscriptions").upsert(
         {
           owner_id: user.id,
           stripe_customer_id: customerId,
@@ -94,9 +99,28 @@ Deno.serve(async (req) => {
         },
         { onConflict: "owner_id" },
       );
+      if (saveErr) throw saveErr;
     }
 
-    const hasHadSub = Boolean(existing?.stripe_subscription_id);
+    // Ask Stripe rather than our table, which can lag behind the webhook: a second
+    // checkout would otherwise create a second subscription and charge twice.
+    const subs = await stripe.subscriptions.list({
+      customer: customerId,
+      status: "all",
+      limit: 100,
+    });
+    if (
+      subs.data.some((s) =>
+        ["active", "trialing", "past_due", "unpaid", "paused"].includes(
+          s.status,
+        ),
+      )
+    )
+      return await openPortal(customerId);
+
+    const hasHadSub =
+      Boolean(existing?.stripe_subscription_id) ||
+      subs.data.some((s) => s.status === "canceled");
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: customerId,

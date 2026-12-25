@@ -3,6 +3,7 @@ import {
   detectDateOrder,
   detectDecimalSeparator,
   excludeExisting,
+  feesAreNegative,
   parseDateIso,
   parseNumber,
 } from "./csvImport";
@@ -84,5 +85,16 @@ describe("excludeExisting", () => {
   });
   it("keeps trades that differ", () => {
     expect(excludeExisting([{ ...trade, pnl: 51 }], [stored])).toHaveLength(1);
+  });
+});
+
+describe("feesAreNegative", () => {
+  it("detects brokers that export costs as negative amounts", () => {
+    expect(feesAreNegative([-7, -3.5, 0, null])).toBe(true);
+    expect(feesAreNegative([-7, -3.5, 1.2])).toBe(true);
+  });
+  it("keeps positive costs as they are", () => {
+    expect(feesAreNegative([7, 3.5, -1])).toBe(false);
+    expect(feesAreNegative([0, null])).toBe(false);
   });
 });

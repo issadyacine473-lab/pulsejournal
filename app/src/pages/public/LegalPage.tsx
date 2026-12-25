@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { DraftNotice, Publisher } from "../../components/Publisher";
 
 export default function LegalPage() {
   return (
@@ -9,41 +10,41 @@ export default function LegalPage() {
         l&apos;économie numérique (LCEN).
       </p>
 
-      <div className="alert alert-warn mt-2">
-        Document modèle à personnaliser : remplace les mentions surlignées avant la mise en ligne
-        publique.
-      </div>
+      <DraftNotice />
 
       <h2>1. Éditeur du site</h2>
       <ul>
         <li>
-          <strong>Éditeur</strong> : <span className="placeholder-tag">[NOM DE L&apos;ÉDITEUR]</span>
+          <strong>Éditeur</strong> : <Publisher field="name" />
         </li>
         <li>
           <strong>Forme juridique</strong> :{" "}
-          <span className="placeholder-tag">[FORME JURIDIQUE]</span>
+          <Publisher field="legalForm" />
         </li>
         <li>
-          <strong>Adresse</strong> : <span className="placeholder-tag">[ADRESSE]</span>
+          <strong>Adresse</strong> : <Publisher field="address" />
         </li>
         <li>
-          <strong>SIRET</strong> : <span className="placeholder-tag">[SIRET]</span>
+          <strong>SIRET</strong> : <Publisher field="siret" />
         </li>
         <li>
           <strong>Directeur de la publication</strong> :{" "}
-          <span className="placeholder-tag">[DIRECTEUR DE PUBLICATION]</span>
+          <Publisher field="director" />
         </li>
         <li>
           <strong>E-mail de contact</strong> :{" "}
-          <span className="placeholder-tag">[E-MAIL DE CONTACT]</span>
+          <Publisher field="email" />
+        </li>
+        <li>
+          <strong>Téléphone</strong> : <Publisher field="phone" />
         </li>
       </ul>
 
       <h2>2. Hébergement et infrastructure</h2>
       <ul>
         <li>
-          <strong>Hébergeur web</strong> : Netlify Inc., 44 Montgomery Street, Suite 300, San
-          Francisco, CA 94104, États-Unis.
+          <strong>Hébergeur web</strong> : Cloudflare, Inc., 101 Townsend Street, San
+          Francisco, CA 94107, États-Unis (cloudflare.com).
         </li>
         <li>
           <strong>Base de données, authentification et stockage</strong> : Supabase, région Union
@@ -55,7 +56,7 @@ export default function LegalPage() {
       <p>
         L&apos;ensemble du contenu du site PulseJournal (structure, interface, textes, éléments
         graphiques, logos, icônes et code source) est la propriété exclusive de{" "}
-        <span className="placeholder-tag">[NOM DE L&apos;ÉDITEUR]</span>, sauf mention contraire.
+        <Publisher field="name" />, sauf mention contraire.
         Toute reproduction, représentation, modification ou adaptation, totale ou partielle, par
         quelque procédé que ce soit, est interdite sans autorisation écrite préalable.
       </p>

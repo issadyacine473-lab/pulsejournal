@@ -1,26 +1,24 @@
 import { Link } from "react-router-dom";
+import { DraftNotice, Publisher } from "../../components/Publisher";
 
 export default function PrivacyPage() {
   return (
     <article className="container legal-doc">
       <h1>Politique de confidentialité (RGPD)</h1>
-      <p className="muted small">Dernière mise à jour : à compléter avant mise en production.</p>
+      <p className="muted small">Dernière mise à jour : <Publisher field="updated" /></p>
 
-      <div className="alert alert-warn mt-2">
-        Document modèle à personnaliser : remplace les mentions surlignées avant la mise en ligne
-        publique.
-      </div>
+      <DraftNotice />
 
       <h2>1. Responsable du traitement</h2>
       <p>
         Les données personnelles collectées sur PulseJournal sont traitées par{" "}
-        <span className="placeholder-tag">[NOM DE L&apos;ÉDITEUR]</span>, domicilié à{" "}
-        <span className="placeholder-tag">[ADRESSE]</span> (SIRET :{" "}
-        <span className="placeholder-tag">[SIRET]</span>).
+        <Publisher field="name" />, domicilié à{" "}
+        <Publisher field="address" /> (SIRET :{" "}
+        <Publisher field="siret" />).
       </p>
       <p>
         Pour toute demande liée à tes données personnelles, tu peux contacter :{" "}
-        <span className="placeholder-tag">[E-MAIL DE CONTACT]</span>.
+        <Publisher field="email" />.
       </p>
 
       <h2>2. Données collectées et finalités</h2>
@@ -56,7 +54,7 @@ export default function PrivacyPage() {
           privées.
         </li>
         <li>
-          <strong>Netlify</strong> — hébergement statique de l&apos;application web et réseau de
+          <strong>Cloudflare</strong> — hébergement statique de l&apos;application web et réseau de
           diffusion (CDN).
         </li>
         <li>
@@ -128,7 +126,7 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Droit d&apos;opposition et de limitation</strong> : contacte{" "}
-          <span className="placeholder-tag">[E-MAIL DE CONTACT]</span> pour toute demande
+          <Publisher field="email" /> pour toute demande
           spécifique.
         </li>
         <li>

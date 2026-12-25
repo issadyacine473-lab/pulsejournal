@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /app
 Disallow: /admin
-Sitemap: https://pulsejournal-app.netlify.app/sitemap.xml
+Sitemap: https://pulsejournal.issadyacine473.workers.dev/sitemap.xml

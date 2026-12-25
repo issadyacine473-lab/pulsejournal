@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
         origin,
       )
         ? origin
-        : "https://pulsejournal-app.netlify.app",
+        : "https://pulsejournal.issadyacine473.workers.dev",
     "Access-Control-Allow-Headers":
       "authorization, apikey, x-client-info, content-type",
     "Access-Control-Allow-Methods": "POST,OPTIONS",
@@ -74,11 +74,12 @@ Deno.serve(async (req) => {
 
       // Cancel active Stripe subscription if configured
       if (stripeKey) {
-        const { data: sub } = await admin
+        const { data: sub, error: subError } = await admin
           .from("subscriptions")
           .select("stripe_subscription_id")
           .eq("owner_id", user.id)
           .maybeSingle();
+        if (subError) return reply(500, "service");
         if (sub?.stripe_subscription_id) {
           try {
             const stripe = new Stripe(stripeKey, {
@@ -86,19 +87,30 @@ Deno.serve(async (req) => {
             });
             await stripe.subscriptions.cancel(sub.stripe_subscription_id);
           } catch (e) {
-            console.error("stripe cancel on delete error:", e);
+            // Already canceled is fine. Otherwise keep the account: deleting it would
+            // leave a subscription that charges someone who can no longer sign in.
+            if ((e as { code?: string })?.code !== "resource_missing") {
+              console.error("stripe cancel on delete error:", e);
+              return reply(503, "billing");
+            }
           }
         }
       }
 
       // Delete user screenshots from private Storage bucket
       try {
-        const { data: files } = await admin.storage
-          .from("screenshots")
-          .list(user.id, { limit: 1000 });
-        if (files && files.length > 0) {
-          const paths = files.map((f) => `${user.id}/${f.name}`);
-          await admin.storage.from("screenshots").remove(paths);
+        const bucket = admin.storage.from("screenshots");
+        for (;;) {
+          const { data: files, error } = await bucket.list(user.id, {
+            limit: 1000,
+          });
+          if (error) throw error;
+          if (!files?.length) break;
+          const removed = await bucket.remove(
+            files.map((f) => `${user.id}/${f.name}`),
+          );
+          if (removed.error) throw removed.error;
+          if (!removed.data?.length) break;
         }
       } catch (e) {
         console.error("storage cleanup on delete error:", e);

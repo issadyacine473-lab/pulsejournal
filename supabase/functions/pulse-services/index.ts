@@ -27,7 +27,7 @@ async function provider(p: string) {
     u.searchParams.set("provider", p);
     u.searchParams.set(
       "redirect_to",
-      "https://pulsejournal-app.netlify.app/connexion",
+      "https://pulsejournal.issadyacine473.workers.dev/connexion",
     );
     const r = await fetch(u, {
       redirect: "manual",
@@ -62,7 +62,7 @@ Deno.serve(async (req) => {
         origin,
       )
         ? origin
-        : "https://pulsejournal-app.netlify.app",
+        : "https://pulsejournal.issadyacine473.workers.dev",
     "Access-Control-Allow-Headers":
       "authorization, apikey, x-client-info, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",

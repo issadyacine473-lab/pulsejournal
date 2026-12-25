@@ -9,7 +9,7 @@ Application SaaS complète (React 18 + Vite + TypeScript + Supabase + Stripe) d�
   - Authentification : OAuth dynamique Google, GitHub, Apple et Microsoft (`/connexion`), création de compte e-mail ou identifiant privé avec code de récupération (`/inscription`), mot de passe oublié (`/mot-de-passe-oublie`), réinitialisation (`/reinitialiser`).
   - Application (`/app/*`) : tableau de bord analytique (P&L net, winrate, espérance, profit factor, drawdown max, R moyen, courbe d'équité, calendrier mensuel, performance par setup, conversion multi-devises Frankfurter), liste et filtres de trades, formulaire complet avec compression WebP vers Supabase Storage privé (`screenshots`), multi-journaux, modèles de notes, import CSV assisté (Pro), rapports PDF mensuels/annuels (Pro), gestion du compte/export/restauration/suppression RGPD, aide IA Mistral + FAQ locale, console d'administration (`/admin`).
   - Suivi interne sans cookies (`track_event` : pages vues + erreurs globales & `ErrorBoundary`).
-  - Configuration Netlify : `app/netlify.toml`, `app/public/_headers` (CSP stricte, HSTS preload, cache immuable sur `/assets/*`).
+  - En-têtes de sécurité : `app/public/_headers` (CSP stricte, HSTS preload, cache immuable sur `/assets/*`).
 - `supabase/migrations/` — Toutes les migrations SQL appliquées sur le projet Supabase `zdkjbcjrmxgtuaxqmgxs` (`PulseJournal`, région UE `eu-west-3`), y compris `saas_core` et `saas_advisor_fixes`.
 - `supabase/functions/` — Les 4 Edge Functions déployées (`verify_jwt = false`, validation JWT interne + rejet des sessions anonymes) :
   - `billing` : création de session Stripe Checkout (5 €/mois, essai 7 jours) et portail client Stripe.
@@ -48,4 +48,4 @@ Les fonctionnalités nécessitant des clés externes sont pilotées sans redépl
 1. **Stripe (Pro à 5 €/mois + 7 jours d'essai)** : configurer `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID` et `STRIPE_WEBHOOK_SECRET` dans les secrets Edge Functions Supabase, pointer le webhook Stripe sur `https://zdkjbcjrmxgtuaxqmgxs.supabase.co/functions/v1/stripe-webhook`, puis passer `app_config.billing_enabled` à `true`.
 2. **Inscription & reset par e-mail (SMTP Resend)** : configurer le SMTP personnalisé dans Supabase Auth, vérifier les URLs de redirection (`/connexion`, `/reinitialiser`), puis passer `app_config.email_signup_enabled` à `true`.
 3. **Apple & Microsoft OAuth** : activer les providers `apple` et `azure` dans Supabase Auth ; les boutons apparaissent automatiquement sur `/connexion` et `/inscription`.
-4. **Mentions légales** : remplacer les balises `[NOM DE L'ÉDITEUR]`, `[FORME JURIDIQUE]`, `[ADRESSE]`, `[SIRET]`, `[DIRECTEUR DE PUBLICATION]` et `[E-MAIL DE CONTACT]` dans `app/src/pages/public/{TermsPage,PrivacyPage,LegalPage}.tsx`.
+4. **Mentions légales** : remplir `app/src/lib/publisher.ts` ; les trois pages légales se mettent à jour et l'avertissement disparaît.

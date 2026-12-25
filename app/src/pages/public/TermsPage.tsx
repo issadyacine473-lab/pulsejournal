@@ -1,23 +1,21 @@
 import { Link } from "react-router-dom";
+import { DraftNotice, Publisher } from "../../components/Publisher";
 
 export default function TermsPage() {
   return (
     <article className="container legal-doc">
       <h1>Conditions Générales d&apos;Utilisation (CGU)</h1>
-      <p className="muted small">Dernière mise à jour : à compléter avant mise en production.</p>
+      <p className="muted small">Dernière mise à jour : <Publisher field="updated" /></p>
 
-      <div className="alert alert-warn mt-2">
-        Document modèle à personnaliser : remplace les mentions surlignées avant la mise en ligne
-        publique.
-      </div>
+      <DraftNotice />
 
       <h2>1. Éditeur et objet</h2>
       <p>
         Le service <strong>PulseJournal</strong> est édité par{" "}
-        <span className="placeholder-tag">[NOM DE L&apos;ÉDITEUR]</span>, domicilié à{" "}
-        <span className="placeholder-tag">[ADRESSE]</span>, immatriculé sous le numéro SIRET{" "}
-        <span className="placeholder-tag">[SIRET]</span> (contact :{" "}
-        <span className="placeholder-tag">[E-MAIL DE CONTACT]</span>).
+        <Publisher field="name" />, domicilié à{" "}
+        <Publisher field="address" />, immatriculé sous le numéro SIRET{" "}
+        <Publisher field="siret" /> (contact :{" "}
+        <Publisher field="email" />).
       </p>
       <p>
         PulseJournal est une application web privée de journalisation et d&apos;analyse personnelle
@@ -76,7 +74,7 @@ export default function TermsPage() {
         L&apos;ensemble des éléments composant PulseJournal (interface, code source, graphismes,
         textes, logo et marque) est protégé par les lois françaises et internationales relatives à
         la propriété intellectuelle et demeure la propriété exclusive de{" "}
-        <span className="placeholder-tag">[NOM DE L&apos;ÉDITEUR]</span> ou de ses concédants.
+        <Publisher field="name" /> ou de ses concédants.
       </p>
       <p>
         Tu conserves l&apos;entière propriété des données que tu saisis ou importes dans ton
@@ -118,9 +116,9 @@ export default function TermsPage() {
       <h2>8. Contact</h2>
       <p>
         Pour toute question relative aux présentes CGU ou au fonctionnement du service, tu peux
-        écrire à <span className="placeholder-tag">[E-MAIL DE CONTACT]</span> ou par courrier à{" "}
-        <span className="placeholder-tag">[NOM DE L&apos;ÉDITEUR]</span> —{" "}
-        <span className="placeholder-tag">[ADRESSE]</span>.
+        écrire à <Publisher field="email" /> ou par courrier à{" "}
+        <Publisher field="name" /> —{" "}
+        <Publisher field="address" />.
       </p>
     </article>
   );

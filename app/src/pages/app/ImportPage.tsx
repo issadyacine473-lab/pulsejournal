@@ -11,6 +11,7 @@ import {
   detectDateOrder,
   detectDecimalSeparator,
   excludeExisting,
+  feesAreNegative,
   parseDateIso,
   parseNumber,
   parseSide,
@@ -204,6 +205,16 @@ export default function ImportPage() {
     (decimalChoice === "auto" && detectedDecimal.ambiguous) ||
     (dateChoice === "auto" && detectedDate.ambiguous);
 
+  const readFees = useMemo(() => {
+    const read = (row: Record<string, string>) =>
+      mapping.fees ? parseNumber(row[mapping.fees], decimal) : null;
+    if (!feesAreNegative(rows.map(read))) return read;
+    return (row: Record<string, string>) => {
+      const value = read(row);
+      return value ? -value : value;
+    };
+  }, [rows, mapping.fees, decimal]);
+
   const mappedTrades = useMemo(() => {
     if (!mapping.symbol || !mapping.closed_at || !mapping.pnl || !journalId || !session?.user) {
       return { valid: [] as TradeInsert[], skipped: rows.length };
@@ -221,7 +232,7 @@ export default function ImportPage() {
         continue;
       }
 
-      const fees = mapping.fees ? parseNumber(row[mapping.fees], decimal) ?? 0 : 0;
+      const fees = readFees(row) ?? 0;
       const entryPrice = mapping.entry_price ? parseNumber(row[mapping.entry_price], decimal) : null;
       const exitPrice = mapping.exit_price ? parseNumber(row[mapping.exit_price], decimal) : null;
       const quantity = mapping.quantity ? parseNumber(row[mapping.quantity], decimal) : null;
@@ -246,7 +257,7 @@ export default function ImportPage() {
       });
     }
     return { valid, skipped };
-  }, [rows, mapping, journalId, session?.user, decimal, dateOrder]);
+  }, [rows, mapping, journalId, session?.user, decimal, dateOrder, readFees]);
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -652,7 +663,7 @@ export default function ImportPage() {
                     const sym = mapping.symbol ? row[mapping.symbol] : "";
                     const dt = mapping.closed_at ? parseDateIso(row[mapping.closed_at], dateOrder) : null;
                     const pnl = mapping.pnl ? parseNumber(row[mapping.pnl], decimal) : null;
-                    const fees = mapping.fees ? parseNumber(row[mapping.fees], decimal) : null;
+                    const fees = readFees(row);
                     const entry = mapping.entry_price ? parseNumber(row[mapping.entry_price], decimal) : null;
                     const exit = mapping.exit_price ? parseNumber(row[mapping.exit_price], decimal) : null;
                     const qty = mapping.quantity ? parseNumber(row[mapping.quantity], decimal) : null;

@@ -308,6 +308,7 @@ export default function AccountPage() {
       let restoredJ = 0;
       let restoredT = 0;
       let restoredN = 0;
+      let archivedJ = 0;
 
       if (Array.isArray(parsed.journals) && parsed.journals.length > 0) {
         const journalsPayload = parsed.journals
@@ -321,6 +322,27 @@ export default function AccountPage() {
             ...(typeof j.created_at === "string" ? { created_at: j.created_at } : {}),
           }));
         if (journalsPayload.length > 0) {
+          if (!plan?.pro) {
+            // Free accounts have one active journal: the others are restored as archived,
+            // so that no trade is lost.
+            const { data: active, error: activeErr } = await supabase
+              .from("journals")
+              .select("id")
+              .eq("archived", false);
+            if (activeErr) {
+              setIoErr(activeErr.message);
+              return;
+            }
+            const activeIds = new Set(active.map((j) => j.id));
+            for (const j of journalsPayload) {
+              if (j.archived || (j.id && activeIds.has(j.id))) continue;
+              if (activeIds.size === 0) activeIds.add(j.id ?? "");
+              else {
+                j.archived = true;
+                archivedJ++;
+              }
+            }
+          }
           const { error } = await supabase
             .from("journals")
             .upsert(journalsPayload, { onConflict: "id" });
@@ -355,6 +377,24 @@ export default function AccountPage() {
       }
 
       if (Array.isArray(parsed.trades) && parsed.trades.length > 0) {
+        const current = await fetchAllRows((from, to) =>
+          supabase
+            .from("trades")
+            .select("id, screenshot_path", { count: "exact" })
+            .order("id")
+            .range(from, to),
+        );
+        if (current.error) {
+          setIoErr(current.error.message);
+          return;
+        }
+        const currentScreenshots = new Map(current.data.map((t) => [t.id, t.screenshot_path]));
+        // Free accounts keep the screenshots they have but cannot attach others.
+        const restorableScreenshot = (t: Partial<Trade>) => {
+          if (typeof t.screenshot_path !== "string") return null;
+          if (plan?.pro) return t.screenshot_path.slice(0, 200);
+          return (t.id && currentScreenshots.get(t.id)) || null;
+        };
         const tradesPayload = parsed.trades
           .filter(
             (t) =>
@@ -383,7 +423,7 @@ export default function AccountPage() {
             emotion: typeof t.emotion === "string" ? t.emotion.slice(0, 40) : null,
             mistakes: Array.isArray(t.mistakes) ? t.mistakes.map(String) : [],
             notes: typeof t.notes === "string" ? t.notes.slice(0, 8000) : null,
-            screenshot_path: typeof t.screenshot_path === "string" ? t.screenshot_path.slice(0, 200) : null,
+            screenshot_path: restorableScreenshot(t),
           }));
 
         const CHUNK_SIZE = 50;
@@ -393,7 +433,14 @@ export default function AccountPage() {
             .from("trades")
             .upsert(chunk, { onConflict: "id" });
           if (error) {
-            setIoErr(isPlanLimitError(error) ? tr(locale, "plan_limit_msg") : error.message);
+            const reason = isPlanLimitError(error) ? tr(locale, "plan_limit_msg") : error.message;
+            setIoErr(
+              pick(
+                locale,
+                `${reason} (${restoredT} trades restaurés sur ${tradesPayload.length})`,
+                `${reason} (${restoredT} of ${tradesPayload.length} trades restored)`,
+              ),
+            );
             await refreshPlan();
             return;
           }
@@ -407,7 +454,14 @@ export default function AccountPage() {
           locale,
           `Restauration terminée : ${restoredJ} journal(aux), ${restoredT} trade(s), ${restoredN} modèle(s).`,
           `Restore complete: ${restoredJ} journal(s), ${restoredT} trade(s), ${restoredN} template(s).`,
-        ),
+        ) +
+          (archivedJ > 0
+            ? pick(
+                locale,
+                ` ${archivedJ} journal(aux) placé(s) dans les archives (1 journal actif avec l'offre Gratuite).`,
+                ` ${archivedJ} journal(s) placed in the archive (1 active journal on the Free plan).`,
+              )
+            : ""),
       );
     } catch {
       setIoErr(
@@ -458,6 +512,14 @@ export default function AccountPage() {
           isEmailPasswordUser
             ? pick(locale, "Mot de passe incorrect.", "Incorrect password.")
             : pick(locale, 'Confirmation invalide. Tape "SUPPRIMER".', 'Invalid confirmation. Type "SUPPRIMER".'),
+        );
+      } else if (res.data?.code === "billing") {
+        setDeleteErr(
+          pick(
+            locale,
+            "Impossible d'annuler ton abonnement pour le moment, donc ton compte n'a pas été supprimé. Réessaie dans quelques minutes.",
+            "Your subscription could not be cancelled right now, so your account was not deleted. Try again in a few minutes.",
+          ),
         );
       } else if (res.data?.code === "limit") {
         setDeleteErr(
