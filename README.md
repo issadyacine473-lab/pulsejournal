@@ -14,8 +14,8 @@ Application SaaS complète (React 18 + Vite + TypeScript + Supabase + Stripe) d�
 - `supabase/functions/` — Les 4 Edge Functions déployées (`verify_jwt = false`, validation JWT interne + rejet des sessions anonymes) :
   - `billing` : création de session Stripe Checkout (5 €/mois, essai 7 jours) et portail client Stripe.
   - `stripe-webhook` : synchronisation signée (SubtleCrypto) des abonnements Stripe vers `public.subscriptions`.
-  - `cobalt-account` (v4) : création/récupération de compte par identifiant et suppression complète du compte (annulation Stripe + purge Storage `screenshots` + suppression Auth).
-  - `pulse-services` (v3) : assistant d'aide Mistral (15 rubriques) et vue d'ensemble staff (`pj_admin_overview` + 20 dernières erreurs).
+  - `cobalt-account` : création/récupération de compte par identifiant et suppression complète du compte (annulation Stripe + purge Storage `screenshots` + suppression Auth).
+  - `pulse-services` : assistant d'aide Mistral (15 rubriques) et vue d'ensemble staff (`pj_admin_overview` + 20 dernières erreurs).
 - `site-snapshot/` — Sauvegarde de l'ancien build statique initial avant refonte SaaS.
 
 ## Développement local
