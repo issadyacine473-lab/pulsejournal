@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { DraftNotice, Publisher } from "../../components/Publisher";
+import { isCompany } from "../../lib/publisher";
 
 export default function LegalPage() {
   return (
@@ -13,32 +14,51 @@ export default function LegalPage() {
       <DraftNotice />
 
       <h2>1. Éditeur du site</h2>
-      <ul>
-        <li>
-          <strong>Éditeur</strong> : <Publisher field="name" />
-        </li>
-        <li>
-          <strong>Forme juridique</strong> :{" "}
-          <Publisher field="legalForm" />
-        </li>
-        <li>
-          <strong>Adresse</strong> : <Publisher field="address" />
-        </li>
-        <li>
-          <strong>SIRET</strong> : <Publisher field="siret" />
-        </li>
-        <li>
-          <strong>Directeur de la publication</strong> :{" "}
-          <Publisher field="director" />
-        </li>
-        <li>
-          <strong>E-mail de contact</strong> :{" "}
-          <Publisher field="email" />
-        </li>
-        <li>
-          <strong>Téléphone</strong> : <Publisher field="phone" />
-        </li>
-      </ul>
+      {isCompany ? (
+        <ul>
+          <li>
+            <strong>Éditeur</strong> : <Publisher field="name" />
+          </li>
+          <li>
+            <strong>Forme juridique</strong> :{" "}
+            <Publisher field="legalForm" />
+          </li>
+          <li>
+            <strong>Adresse</strong> : <Publisher field="address" />
+          </li>
+          <li>
+            <strong>SIRET</strong> : <Publisher field="siret" />
+          </li>
+          <li>
+            <strong>Directeur de la publication</strong> :{" "}
+            <Publisher field="director" />
+          </li>
+          <li>
+            <strong>E-mail de contact</strong> :{" "}
+            <Publisher field="email" />
+          </li>
+          <li>
+            <strong>Téléphone</strong> : <Publisher field="phone" />
+          </li>
+        </ul>
+      ) : (
+        <>
+          <ul>
+            <li>
+              <strong>Éditeur et responsable de la publication</strong> : <Publisher field="name" />,
+              particulier
+            </li>
+            <li>
+              <strong>E-mail de contact</strong> : <Publisher field="email" />
+            </li>
+          </ul>
+          <p>
+            PulseJournal est édité à titre non professionnel : le service est gratuit et rien n&apos;y
+            est vendu. L&apos;adresse et le téléphone de l&apos;éditeur ne sont donc pas publiés, comme
+            la LCEN le permet aux particuliers.
+          </p>
+        </>
+      )}
 
       <h2>2. Hébergement et infrastructure</h2>
       <ul>

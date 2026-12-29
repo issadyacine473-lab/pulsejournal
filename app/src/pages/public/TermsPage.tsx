@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { DraftNotice, Publisher } from "../../components/Publisher";
+import { isCompany } from "../../lib/publisher";
 
 export default function TermsPage() {
   return (
@@ -12,9 +13,16 @@ export default function TermsPage() {
       <h2>1. Éditeur et objet</h2>
       <p>
         Le service <strong>PulseJournal</strong> est édité par{" "}
-        <Publisher field="name" />, domicilié à{" "}
-        <Publisher field="address" />, immatriculé sous le numéro SIRET{" "}
-        <Publisher field="siret" /> (contact :{" "}
+        <Publisher field="name" />
+        {isCompany ? (
+          <>
+            , domicilié à <Publisher field="address" />, immatriculé sous le numéro SIRET{" "}
+            <Publisher field="siret" />
+          </>
+        ) : (
+          ", particulier, à titre non professionnel"
+        )}{" "}
+        (contact :{" "}
         <Publisher field="email" />).
       </p>
       <p>
@@ -49,25 +57,36 @@ export default function TermsPage() {
         </li>
       </ul>
 
-      <h2>3. Offre Gratuite et abonnement Pro</h2>
-      <p>PulseJournal propose deux niveaux d&apos;accès :</p>
-      <ul>
-        <li>
-          <strong>Offre Gratuite (0 €/mois)</strong> : 1 journal actif, jusqu&apos;à 30 trades par
-          mois, accès aux statistiques complètes et à l&apos;export des données au format JSON/CSV.
-        </li>
-        <li>
-          <strong>Offre Pro (5 €/mois)</strong> : essai gratuit de 7 jours (lorsque la facturation
-          est activée), journaux et trades illimités, captures d&apos;écran privées stockées de
-          manière chiffrée, import CSV assisté et génération de rapports PDF mensuels ou annuels.
-        </li>
-      </ul>
-      <p>
-        Les paiements sont traités de façon sécurisée par Stripe. L&apos;abonnement Pro est
-        reconduit mensuellement sans engagement de durée. Tu peux résilier à tout moment via le
-        portail client accessible depuis la page Compte ; la résiliation prend effet à l&apos;issue
-        de la période de facturation en cours, sans perte des données existantes.
-      </p>
+      <h2>3. Offres</h2>
+      {isCompany ? (
+        <>
+          <p>PulseJournal propose deux niveaux d&apos;accès :</p>
+          <ul>
+            <li>
+              <strong>Offre Gratuite (0 €/mois)</strong> : 1 journal actif, jusqu&apos;à 30 trades par
+              mois, accès aux statistiques complètes et à l&apos;export des données au format JSON/CSV.
+            </li>
+            <li>
+              <strong>Offre Pro (5 €/mois)</strong> : essai gratuit de 7 jours (lorsque la facturation
+              est activée), journaux et trades illimités, captures d&apos;écran privées stockées de
+              manière chiffrée, import CSV assisté et génération de rapports PDF mensuels ou annuels.
+            </li>
+          </ul>
+          <p>
+            Les paiements sont traités de façon sécurisée par Stripe. L&apos;abonnement Pro est
+            reconduit mensuellement sans engagement de durée. Tu peux résilier à tout moment via le
+            portail client accessible depuis la page Compte ; la résiliation prend effet à l&apos;issue
+            de la période de facturation en cours, sans perte des données existantes.
+          </p>
+        </>
+      ) : (
+        <p>
+          PulseJournal est actuellement gratuit : toutes les fonctionnalités sont accessibles sans
+          paiement et aucun moyen de paiement n&apos;est demandé. Si une offre payante est proposée
+          plus tard, elle fera l&apos;objet de nouvelles conditions et rien ne sera facturé sans ton
+          accord explicite.
+        </p>
+      )}
 
       <h2>4. Propriété intellectuelle</h2>
       <p>
@@ -116,9 +135,14 @@ export default function TermsPage() {
       <h2>8. Contact</h2>
       <p>
         Pour toute question relative aux présentes CGU ou au fonctionnement du service, tu peux
-        écrire à <Publisher field="email" /> ou par courrier à{" "}
-        <Publisher field="name" /> —{" "}
-        <Publisher field="address" />.
+        écrire à <Publisher field="email" />
+        {isCompany && (
+          <>
+            {" "}
+            ou par courrier à <Publisher field="name" /> — <Publisher field="address" />
+          </>
+        )}
+        .
       </p>
     </article>
   );

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { DraftNotice, Publisher } from "../../components/Publisher";
+import { isCompany } from "../../lib/publisher";
 
 export default function PrivacyPage() {
   return (
@@ -12,9 +13,14 @@ export default function PrivacyPage() {
       <h2>1. Responsable du traitement</h2>
       <p>
         Les données personnelles collectées sur PulseJournal sont traitées par{" "}
-        <Publisher field="name" />, domicilié à{" "}
-        <Publisher field="address" /> (SIRET :{" "}
-        <Publisher field="siret" />).
+        <Publisher field="name" />
+        {isCompany ? (
+          <>
+            , domicilié à <Publisher field="address" /> (SIRET : <Publisher field="siret" />).
+          </>
+        ) : (
+          ", particulier."
+        )}
       </p>
       <p>
         Pour toute demande liée à tes données personnelles, tu peux contacter :{" "}
