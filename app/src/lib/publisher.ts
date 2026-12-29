@@ -6,12 +6,12 @@
  * the email are needed. Fill in everything before enabling paid plans.
  */
 export const PUBLISHER = {
-  name: "",
+  name: "Yacine Issad",
   legalForm: "",
   address: "",
   siret: "",
   director: "",
-  email: "",
+  email: "issadyacine17@gmail.com",
   phone: "",
   /** Date of the last change to the terms and the privacy policy, e.g. "2 janvier 2027". */
   updated: "29 décembre 2026",
